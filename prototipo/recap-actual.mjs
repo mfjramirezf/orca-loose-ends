@@ -14,13 +14,14 @@ const print = (result) => process.stdout.write(JSON.stringify(result) + '\n')
 function findRecord() {
   const db = new DatabaseSync(join(appData, 'orca', 'agent-session-domain.db'), { readOnly: true })
   try {
-    const rows = db
-      .prepare('select record_json from agent_session_records where record_json like ?')
-      .all(`%${JSON.stringify(title).slice(1, -1)}%`)
-    return rows
+    // La pestaña puede anteponer el estado del chat ("Working …", "Done …"): vale el nombre que
+    // calza con el final del texto de la pestaña; ante empate, el más largo y el más reciente.
+    return db
+      .prepare("select record_json from agent_session_records where record_json like '%conversationName%'")
+      .all()
       .map((row) => JSON.parse(row.record_json))
-      .filter((record) => record.conversationName === title)
-      .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))[0]
+      .filter((record) => typeof record.conversationName === 'string' && record.conversationName && title.endsWith(record.conversationName))
+      .sort((a, b) => b.conversationName.length - a.conversationName.length || (b.updatedAt ?? 0) - (a.updatedAt ?? 0))[0]
   } finally {
     db.close()
   }
@@ -59,8 +60,20 @@ function readTail(file, bytes) {
   }
 }
 
+// Las capturas de pantalla pesan cientos de KB por mensaje y alejan el último recap del final:
+// se lee un tramo y, si no aparece, uno el doble de largo, hasta 32 MB.
+// deuda: un chat sin recap relee hasta 32 MB cada 3 s. techo: prototipo, un chat a la vista.
+// disparador: pasar la franja a uso diario; entonces releer solo si el historial cambió.
 function lastRecap(file) {
-  for (const line of readTail(file, 600_000).split('\n').reverse()) {
+  for (let bytes = 1_000_000; bytes <= 32_000_000; bytes *= 2) {
+    const found = recapIn(readTail(file, bytes))
+    if (found || bytes >= statSync(file).size) return found
+  }
+  return null
+}
+
+function recapIn(tail) {
+  for (const line of tail.split('\n').reverse()) {
     if (!line.includes('"type":"assistant"') || !line.includes('Recap:**')) continue
     let entry
     try { entry = JSON.parse(line) } catch { continue }
@@ -87,5 +100,5 @@ if (!record) {
   const handle = [...(record.providerHandleChain ?? [])].reverse().find((link) => link.handle?.sessionId)?.handle
   const file = record.provider === 'claude' && handle ? findTranscript(handle.sessionId, record.accountHome?.path ?? '') : null
   const found = file ? lastRecap(file) : null
-  print({ provider: record.provider, project: found?.project ?? '', recap: found?.recap ?? null })
+  print({ provider: record.provider, name: record.conversationName, project: found?.project ?? '', recap: found?.recap ?? null })
 }

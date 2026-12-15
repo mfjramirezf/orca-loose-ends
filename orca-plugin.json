@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "recap-chat",
   "name": "Recap del chat",
-  "version": "0.5.7",
+  "version": "0.5.10",
   "description": "Claude cierra sus respuestas en el chat con un recap de la sesión. Se enciende o apaga desde la barra inferior y se elige cuánto resume.",
   "engines": {
     "orca": ">=1.4.248"

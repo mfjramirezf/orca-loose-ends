@@ -99,7 +99,7 @@ test('la palabra de la barra cambia con el nivel', () => {
   assert.equal(label({ enabled: true, level: 'breve' }), 'Rec.p')
   assert.equal(label({ enabled: true, level: 'normal' }), 'Recap')
   assert.equal(label({ enabled: true, level: 'detallado' }), 'Recaap')
-  assert.equal(label({ enabled: false, level: 'detallado' }), '\u0336R\u0336e\u0336c\u0336a\u0336p')
+  assert.equal(label({ enabled: false, level: 'detallado' }), '\u0336R\u0336E\u0336C\u0336A\u0336P')
 })
 
 test('un clic en el botón cambia el nivel tras el plazo del doble clic', async () => {
