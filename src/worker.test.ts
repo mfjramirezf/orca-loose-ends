@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, assert, beforeEach, mockHost, mountWorker, test } from 'orca/testing'
-import { label, toState } from './state'
+import { label, look, toState } from './state'
 import * as main from './worker'
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -99,7 +99,9 @@ test('la palabra de la barra cambia con el nivel', () => {
   assert.equal(label({ enabled: true, level: 'breve' }), 'Rec.p')
   assert.equal(label({ enabled: true, level: 'normal' }), 'Recap')
   assert.equal(label({ enabled: true, level: 'detallado' }), 'Recaap')
-  assert.equal(label({ enabled: false, level: 'detallado' }), '\u0336R\u0336E\u0336C\u0336A\u0336P')
+  assert.equal(label({ enabled: false, level: 'detallado' }), 'Recap')
+  assert.deepEqual(look({ enabled: false, level: 'detallado' }), { icon: 'pause', tone: 'warning' })
+  assert.deepEqual(look({ enabled: true, level: 'breve' }), { icon: 'file-text', tone: 'neutral' })
 })
 
 test('un clic en el botón cambia el nivel tras el plazo del doble clic', async () => {

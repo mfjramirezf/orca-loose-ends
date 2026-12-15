@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { OrcaWorkerApi } from 'orca/worker'
-import { describe, label, nextLevel, stateOwner, toState, writeState, type RecapState } from './state'
+import { describe, label, look, nextLevel, stateOwner, toState, writeState, type RecapState } from './state'
 
 let current: RecapState = { enabled: false, level: 'normal' }
 let closed = false
@@ -29,7 +29,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     await orca.host.call('statusBar.update', {
       id: 'recap',
       text: label(state),
-      icon: 'file-text', // explícito: una versión anterior ponía una ✕ y Orca la conserva hasta reiniciarse
+      ...look(state),
       tooltip: `${describe(state)}. Clic: cambiar nivel. Doble clic: ${state.enabled ? 'apagar' : 'encender'}.`
     })
   }

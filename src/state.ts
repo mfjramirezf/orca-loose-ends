@@ -23,15 +23,9 @@ export function nextLevel(level: Level): Level {
 // La palabra cambia de largo con el nivel, para leerlo de un vistazo en la barra.
 const WORDS: Record<Level, string> = { breve: 'Rec.p', normal: 'Recap', detallado: 'Recaap' }
 
-// «RECAP» tachado. La barra solo admite texto plano, así que el trazo es el carácter combinable
-// U+0336. Va antes de cada letra: puesto después, como manda la norma, Orca lo dibuja corrido
-// una letra a la derecha. En mayúsculas porque el trazo cae a media altura de la mayúscula: sobre
-// minúsculas queda alto (todo comprobado en pantalla).
-const STRUCK = [...'RECAP'].map((letter) => `\u0336${letter}`).join('')
-
 /** Texto del botón en la barra inferior. */
 export function label(state: RecapState): string {
-  return state.enabled ? WORDS[state.level] : STRUCK
+  return state.enabled ? WORDS[state.level] : 'Recap'
 }
 
 /** Estado en palabras: el texto al pasar el mouse y lo que responden los comandos. */
@@ -67,4 +61,10 @@ export function stateOwner(): string | null {
   } catch {
     return null
   }
+}
+
+// Apagado se distingue por ícono y color: la barra no admite texto tachado, y los tachados con
+// caracteres combinables se dibujan desalineados.
+export function look(state: RecapState): { icon: 'file-text' | 'pause'; tone: 'neutral' | 'warning' } {
+  return state.enabled ? { icon: 'file-text', tone: 'neutral' } : { icon: 'pause', tone: 'warning' }
 }
