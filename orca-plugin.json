@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "recap-chat",
   "name": "Recap del chat",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Claude cierra sus respuestas en el chat con un recap de la sesión. Se enciende o apaga desde la barra inferior y se elige cuánto resume.",
   "engines": {
     "orca": ">=1.4.248"
@@ -13,9 +13,16 @@
   "contributes": {
     "commands": [
       { "id": "toggle", "title": "Recap: encender o apagar" },
-      { "id": "cycle-level", "title": "Recap: cambiar nivel" }
+      { "id": "cycle-level", "title": "Recap: cambiar nivel" },
+      { "id": "show-last", "title": "Recap: ver el último completo" }
     ],
     "statusBarItems": [
+      {
+        "id": "last",
+        "text": "Recap",
+        "tooltip": "Último recap",
+        "command": "show-last"
+      },
       {
         "id": "recap",
         "text": "Recap",

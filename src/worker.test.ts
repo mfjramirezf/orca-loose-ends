@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, assert, beforeEach, mockHost, mountWorker, test } from 'orca/testing'
-import { toState } from './state'
+import { headline, readLast, toState, tooltip } from './state'
 import * as main from './worker'
 
 let folder = ''
@@ -80,6 +80,71 @@ test('si el archivo no se puede escribir, el ajuste no cambia', async () => {
   await assert.rejects(worker.command('toggle'))
   assert.equal(host.data().settings.enabled, true)
   assert.deepEqual(readdirSync(folder), ['state.json'])
+  rmSync(join(folder, 'state.json'), { recursive: true })
+  await worker.deactivate()
+})
+
+test('la barra muestra el cierre del recap', () => {
+  assert.equal(headline('Plugin instalado. Falta probarlo.'), 'Falta probarlo.')
+  assert.equal(headline('- Hecho: plugin.\n- Sigue: probarlo.'), 'Sigue: probarlo.')
+  assert.equal(headline('Listo. El siguiente paso es probarlo.'), 'Sigue: probarlo.')
+  const long = headline(`Listo. ${'palabra '.repeat(40)}`)
+  assert.ok(long.length <= 64 && long.endsWith('palabra…'))
+  assert.ok(tooltip({ project: 'demo', text: 'palabra '.repeat(80) }).length <= 256)
+})
+
+test('el último recap se lee sin marcas y su ausencia no es error', () => {
+  assert.equal(readLast(), null)
+  writeFileSync(
+    join(folder, 'recap-chat-last.json'),
+    JSON.stringify({ text: '**Hecho**: `x`.', project: 'demo', at: 1 })
+  )
+  assert.deepEqual(readLast(), { text: 'Hecho: x.', project: 'demo' })
+})
+
+test('ver el último muestra el recap completo, sin recortar', async () => {
+  const text = 'palabra '.repeat(80).trim()
+  writeFileSync(join(folder, 'recap-chat-last.json'), JSON.stringify({ text, project: 'demo' }))
+  const worker = await mountWith({ enabled: true, level: 'detallado' })
+  assert.equal(await worker.command('show-last'), `demo: ${text}`)
+  assert.deepEqual(worker.refusals, [])
+  await worker.deactivate()
+})
+
+test('una abreviatura no corta el cierre', () => {
+  assert.equal(headline('Listo. Falta probar (p. ej. el flujo).'), 'Falta probar (p. ej. el flujo).')
+})
+
+const lastItem = (worker: Awaited<ReturnType<typeof mountWith>>) =>
+  worker.host
+    .callsOf('statusBar.update')
+    .filter((params) => (params as { id: string }).id === 'last')
+    .at(-1)
+
+test('la barra muestra el recap encendido y lo oculta apagado', async () => {
+  writeFileSync(
+    join(folder, 'recap-chat-last.json'),
+    JSON.stringify({ text: 'Hecho. Falta probar.', project: 'demo' })
+  )
+  const worker = await mountWith({ enabled: true, level: 'normal' })
+  assert.deepEqual(lastItem(worker), {
+    id: 'last',
+    visible: true,
+    text: 'Falta probar.',
+    tooltip: 'demo: Hecho. Falta probar.'
+  })
+  await worker.command('toggle')
+  assert.deepEqual(lastItem(worker), { id: 'last', visible: false })
+  await worker.deactivate()
+})
+
+test('un recap ilegible no inutiliza el interruptor', async () => {
+  writeFileSync(join(folder, 'recap-chat-last.json'), '{roto')
+  const worker = await mountWith({ enabled: true, level: 'normal' })
+  assert.deepEqual(lastItem(worker), { id: 'last', visible: false })
+  assert.equal(await worker.command('toggle'), 'Recap: apagado')
+  assert.equal(worker.logs.length, 1)
+  await worker.deactivate()
 })
 
 test('sin ajustes guardados rige encendido y normal', () => {
