@@ -1,5 +1,5 @@
 import type { OrcaWorkerApi } from 'orca/worker'
-import { describe, label, nextLevel, toState, writeState, type RecapState } from './state'
+import { describe, icon, label, nextLevel, toState, writeState, type RecapState } from './state'
 
 let current: RecapState = { enabled: false, level: 'normal' }
 let closed = false
@@ -26,6 +26,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     await orca.host.call('statusBar.update', {
       id: 'recap',
       text: label(state),
+      icon: icon(state),
       tooltip: `${describe(state)}. Clic: cambiar nivel. Doble clic: ${state.enabled ? 'apagar' : 'encender'}.`
     })
   }

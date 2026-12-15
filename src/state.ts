@@ -23,12 +23,15 @@ export function nextLevel(level: Level): Level {
 // La palabra cambia de largo con el nivel, para leerlo de un vistazo en la barra.
 const WORDS: Record<Level, string> = { breve: 'Rec.p', normal: 'Recap', detallado: 'Recaap' }
 
-// «Recap» tachado: cada letra lleva el trazo combinable U+0336.
-const STRUCK = [...'Recap'].map((letter) => `${letter}\u0336`).join('')
-
-/** Texto del botón en la barra inferior. */
+/** Texto del botón en la barra inferior. Apagado dice «Recap» y lo distingue el ícono. */
 export function label(state: RecapState): string {
-  return state.enabled ? WORDS[state.level] : STRUCK
+  return state.enabled ? WORDS[state.level] : 'Recap'
+}
+
+// La barra solo admite texto plano: un tachado con caracteres combinables se dibuja corrido,
+// así que el estado apagado se marca con una ✕ en lugar del documento.
+export function icon(state: RecapState): 'file-text' | 'close' {
+  return state.enabled ? 'file-text' : 'close'
 }
 
 /** Estado en palabras: el texto al pasar el mouse y lo que responden los comandos. */
