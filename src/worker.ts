@@ -1,17 +1,5 @@
-import { unwatchFile, watchFile } from 'node:fs'
 import type { OrcaWorkerApi } from 'orca/worker'
-import {
-  headline,
-  label,
-  lastPath,
-  nextLevel,
-  readLast,
-  toState,
-  tooltip,
-  writeState,
-  type LastRecap,
-  type RecapState
-} from './state'
+import { label, nextLevel, toState, writeState, type RecapState } from './state'
 
 let current: RecapState = { enabled: false, level: 'normal' }
 let closed = false
@@ -32,33 +20,14 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     if (closed) return // `deactivate` ya dejó el recap apagado
     writeState(state)
     current = state
-    await draw()
-  }
-
-  const draw = async (): Promise<void> => {
     await orca.host.call('statusBar.update', {
       id: 'recap',
-      text: label(current),
-      tooltip: `Clic para ${current.enabled ? 'apagar' : 'encender'} el recap del chat.`
-    })
-    let last: LastRecap | null = null
-    try {
-      last = current.enabled ? readLast() : null
-    } catch (error) {
-      // Un recap ilegible oculta solo su texto: el interruptor tiene que seguir funcionando.
-      orca.log(`No se pudo leer el último recap: ${String(error)}`)
-    }
-    await orca.host.call('statusBar.update', {
-      id: 'last',
-      visible: last !== null,
-      ...(last && { text: headline(last.text), tooltip: tooltip(last) })
+      text: label(state),
+      tooltip: state.enabled
+        ? 'Recap encendido. Clic para apagarlo.'
+        : 'Recap apagado. Clic para encenderlo.'
     })
   }
-
-  orca.commands.register('show-last', () => {
-    const last = readLast()
-    return last ? `${last.project}: ${last.text}` : 'Todavía no hay ningún recap.'
-  })
 
   orca.commands.register('toggle', () =>
     enqueue(async () => {
@@ -88,18 +57,11 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     )
   })
 
-  watchFile(lastPath(), { interval: 2000, persistent: false }, () => {
-    enqueue(draw).catch((error: unknown) =>
-      orca.log(`No se pudo mostrar el último recap: ${String(error)}`)
-    )
-  })
-
   await enqueue(async () => publish(await readState()))
 }
 
 /** Sin plugin no hay interruptor a la vista, así que el recap también se apaga. */
 export function deactivate(): void {
   closed = true
-  unwatchFile(lastPath())
   writeState({ ...current, enabled: false })
 }
