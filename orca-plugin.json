@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "recap-chat",
   "name": "Recap del chat",
-  "version": "0.7.0",
-  "description": "Claude cierra sus respuestas en el chat con un recap de la sesión. Se enciende o apaga desde la barra inferior, se elige cuánto resume, y un panel reúne el último recap de cada chat con su proyecto y rama.",
+  "version": "0.8.0",
+  "description": "Claude cierra sus respuestas en el chat con un recap de la sesión. Se enciende o apaga desde la barra inferior, se elige cuánto resume, y un panel reúne el último recap de cada chat con su proyecto y rama; un clic en el recap abre su espacio de trabajo.",
   "engines": {
     "orca": ">=1.4.248"
   },
@@ -72,6 +72,12 @@
   "capabilities": [
     {
       "kind": "settings:own"
+    },
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "workspace:write"
     }
   ]
 }

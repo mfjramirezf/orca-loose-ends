@@ -1,10 +1,11 @@
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, assert, beforeEach, mockHost, mount, mountWorker, test } from 'orca/testing'
+import { afterEach, assert, beforeEach, hostError, mockHost, mount, mountWorker, test } from 'orca/testing'
 import { gitPlace } from './git-place'
 import { CHATS_SHOWN, collectChats, RECAPS_PER_CHAT, recapText } from './history'
 import * as panel from './panel'
+import { spacesOf } from './spaces'
 import * as main from './worker'
 
 let folder = ''
@@ -73,6 +74,7 @@ test('reúne los recaps de cada chat, con título, proyecto y rama', async () =>
     {
       sessionId: 'con',
       title: 'Arreglar el total',
+      folder: worktree,
       project: 'mi-proyecto',
       branch: 'fix/arreglo',
       recaps: [
@@ -105,20 +107,94 @@ test('muestra los chats más recientes y deja fuera los de hace más de 3 días'
   assert.deepEqual(shown, Array.from({ length: CHATS_SHOWN }, (_, i) => `c${i}`))
 })
 
-test('el worker responde al panel sin pedirle nada más a Orca', async () => {
+const space = (id: string, path: string, hostId: string | null = 'local') => ({
+  id, name: id, path, hostId, kind: 'worktree' as const, branch: null
+})
+
+test('el espacio de un chat es el más interno que contiene su carpeta, en este equipo', () => {
+  const spaces = [
+    space('raiz', 'C:\\dev'),
+    space('app', 'C:/Dev/app'),
+    space('otra-copia', 'c:\\dev\\app\\'),
+    space('app-2', 'C:/dev/app-2'),
+    space('remoto', 'C:/dev/app/src', 'ssh:servidor')
+  ]
+  const ids = (chat: string | null) => spacesOf(chat, spaces).map(({ id }) => id)
+  assert.deepEqual(ids('C:\\dev\\app\\src'), ['app', 'otra-copia'])
+  assert.deepEqual(ids('C:\\dev\\app-2'), ['app-2'])
+  assert.deepEqual(ids('C:\\dev\\borrado'), ['raiz'])
+  assert.deepEqual(ids('D:\\fuera'), [])
+  assert.deepEqual(ids(null), [])
+})
+
+const workerWith = (results: Record<string, unknown>) =>
+  mountWorker(main, { host: mockHost({ settings: { enabled: true, level: 'normal' }, results }) })
+
+test('el worker dice en qué espacio está cada chat y lo abre', async () => {
   transcript('s', folder, answer('**Recap:** listo', new Date()), new Date())
-  const worker = await mountWorker(main, { host: mockHost({ settings: { enabled: true, level: 'normal' } }) })
+  const worker = await workerWith({
+    'workspace.list': { workspaces: [space('mio', folder)], truncated: false },
+    'workspace.open': { opened: true }
+  })
   try {
     const { chats } = await worker.request('recaps.list')
     assert.deepEqual(chats.map((chat) => chat.recaps[0].text), ['listo'])
+    assert.deepEqual(chats[0].spaces, [{ id: 'mio', name: 'mio' }])
+    await worker.request('space.open', { id: 'mio' })
+    assert.deepEqual(worker.host.callsOf('workspace.open'), [{ workspaceId: 'mio' }])
     assert.deepEqual(worker.refusals, [])
   } finally {
     await worker.deactivate()
   }
 })
 
+test('si Orca no entrega los espacios, los recaps se muestran sin enlace', async () => {
+  transcript('s', folder, answer('**Recap:** listo', new Date()), new Date())
+  const worker = await workerWith({
+    'workspace.list': () => {
+      throw hostError('unavailable')
+    }
+  })
+  try {
+    const { chats } = await worker.request('recaps.list')
+    assert.deepEqual(chats.map((chat) => [chat.recaps[0].text, chat.spaces]), [['listo', []]])
+  } finally {
+    await worker.deactivate()
+  }
+})
+
+test('un clic en el recap abre su espacio; si la carpeta tiene varios, se elige', async () => {
+  const opened: string[] = []
+  const chat = { sessionId: 'a', title: null, project: 'p', branch: null, recaps: [{ text: 'Uno.', at: NOW }], spaces: [{ id: 'e1', name: 'Espacio 1' }] }
+  const requests = {
+    'recaps.list': () => ({ chats: [chat] }),
+    'space.open': ({ id }: { id: string }) => {
+      if (id === 'roto') throw hostError('action_failed', 'ya no existe')
+      opened.push(id)
+      return { opened: true }
+    }
+  }
+  const view = await mount(panel, { host: mockHost({ requests }) })
+  await view.press({ type: 'ListItem' })
+  assert.deepEqual(opened, ['e1'])
+
+  await view.post('recaps.changed', { chats: [{ ...chat, spaces: [...chat.spaces, { id: 'roto', name: 'Espacio 2' }] }] })
+  await view.press({ type: 'Button', text: 'Espacio 1' })
+  assert.deepEqual(opened, ['e1', 'e1'])
+  await view.press({ type: 'Button', text: 'Espacio 2' })
+  assert.ok(view.find({ type: 'Callout' }))
+  await view.press({ type: 'Button', text: 'Espacio 1' })
+  assert.equal(view.find({ type: 'Callout' }), null)
+
+  await view.post('recaps.changed', { chats: [{ ...chat, spaces: [] }] })
+  assert.equal(view.find({ type: 'Button' }), null)
+  assert.equal(view.find({ type: 'ListItem' })?.props.onPress, undefined)
+  assert.deepEqual([...view.errors, ...view.warnings], [])
+  await view.unmount()
+})
+
 test('el panel muestra proyecto, rama y recap, y se actualiza solo', async () => {
-  const chat = { sessionId: 'a', title: 'Arreglar', project: 'mi-proyecto', branch: 'fix/arreglo', recaps: [{ text: 'Quedó listo.', at: NOW }] }
+  const chat = { sessionId: 'a', title: 'Arreglar', project: 'mi-proyecto', branch: 'fix/arreglo', recaps: [{ text: 'Quedó listo.', at: NOW }], spaces: [] }
   const view = await mount(panel, { host: mockHost({ requests: { 'recaps.list': () => ({ chats: [chat] }) } }) })
   for (const text of ['mi-proyecto', 'fix/arreglo', 'Arreglar', 'Quedó listo.']) assert.ok(view.find({ text }), text)
   await view.post('recaps.changed', { chats: [{ ...chat, recaps: [{ text: 'Publicado.', at: NOW + 1 }, ...chat.recaps] }] })

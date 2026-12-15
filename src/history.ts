@@ -1,5 +1,5 @@
 // Reúne los recaps recientes leyendo los historiales de Claude. Solo lee: no escribe en ellos,
-// no llama a un modelo y no le pide a Orca permisos para ver chats ni proyectos.
+// no llama a un modelo y no le pide nada a Orca.
 import { existsSync } from 'node:fs'
 import { open, readdir, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -18,6 +18,9 @@ const HEAD_BYTES = 256_000
 function projectsFolder(): string {
   return process.env.RECAP_CHAT_PROJECTS ?? join(homedir(), '.claude', 'projects')
 }
+
+/** Un chat con recap y la carpeta donde se abrió. */
+export type FoundChat = Omit<ChatRecaps, 'spaces'> & { folder: string | null }
 
 type Transcript = { path: string; sessionId: string; size: number; writtenAt: number }
 type Known = { readUpTo: number; folder: string | null; title: string | null; recaps: Recap[] }
@@ -144,10 +147,10 @@ async function recentTranscripts(root: string, now: number): Promise<Transcript[
 }
 
 /** Los chats con recap de los últimos días, del más reciente al más antiguo. */
-export async function collectChats(now = Date.now()): Promise<ChatRecaps[]> {
+export async function collectChats(now = Date.now()): Promise<FoundChat[]> {
   const root = projectsFolder()
   if (!existsSync(root)) return []
-  const chats: ChatRecaps[] = []
+  const chats: FoundChat[] = []
   for (const transcript of await recentTranscripts(root, now)) {
     // Van por última escritura, y ningún recap es posterior a ella: con la lista llena de recaps
     // más nuevos que este archivo, los que siguen no pueden entrar.
@@ -158,6 +161,7 @@ export async function collectChats(now = Date.now()): Promise<ChatRecaps[]> {
     chats.push({
       sessionId: transcript.sessionId,
       title,
+      folder,
       ...gitPlace(folder),
       recaps: [...recaps].reverse()
     })

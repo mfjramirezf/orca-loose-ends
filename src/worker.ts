@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { collectChats } from './history'
 import type { ChatRecaps } from './protocol'
+import { spacesOf } from './spaces'
 import { describe, label, look, nextLevel, stateOwner, toState, writeState, type RecapState } from './state'
 
 let current: RecapState = { enabled: false, level: 'normal' }
@@ -89,8 +90,21 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   // Panel: la primera consulta arranca una revisión periódica que avisa solo si algo cambió.
   let posted = ''
   let reading: Promise<ChatRecaps[]> | undefined // una lectura a la vez, compartida
+  const listWorkspaces = async () => {
+    try {
+      return (await orca.host.call('workspace.list')).workspaces
+    } catch (error) {
+      // Los recaps se leen igual; solo quedan sin enlace hasta la próxima revisión.
+      orca.log(`No se pudieron leer los espacios de trabajo: ${String(error)}`)
+      return []
+    }
+  }
+  const readChats = async (): Promise<ChatRecaps[]> => {
+    const [found, workspaces] = await Promise.all([collectChats(), listWorkspaces()])
+    return found.map(({ folder, ...chat }) => ({ ...chat, spaces: spacesOf(folder, workspaces) }))
+  }
   const refresh = (): Promise<ChatRecaps[]> => {
-    reading ??= collectChats()
+    reading ??= readChats()
       .then((chats) => {
         const signature = JSON.stringify(chats)
         if (signature !== posted) orca.panels.post('recaps.changed', { chats })
@@ -111,6 +125,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     }
     return { chats: await refresh() }
   })
+  orca.panels.handle('space.open', ({ id }) => orca.host.call('workspace.open', { workspaceId: id }))
 
   await enqueue(async () => publish(await readState()))
 }
