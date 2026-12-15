@@ -7,6 +7,10 @@ terminal muestra sola. No hace llamadas adicionales a ningún modelo.
   Dice `Rec.p` (breve), `Recap` (normal), `Recaap` (detallado) o `Recap` con el ícono de pausa en amarillo si está apagado;
   al pasar el mouse dice el nivel.
 - También desde los ajustes del plugin o la paleta ("Recap: cambiar nivel", "Recap: encender o apagar").
+- **Panel "Recaps"** (barra lateral derecha): los 8 chats con recap más recientes de los últimos
+  3 días, cada uno con proyecto, rama, título y su último recap; los 3 anteriores van plegados.
+  Se revisa cada 15 segundos. Lee los historiales de `~/.claude/projects`, sin gastar tokens ni
+  pedirle a Orca acceso a chats o proyectos. La rama es la que tiene hoy la carpeta del chat.
 - Los cambios rigen desde el siguiente mensaje. Solo aplica a chats de Claude en este equipo.
 
 ## Cómo funciona
