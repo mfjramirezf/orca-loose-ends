@@ -1,5 +1,5 @@
 import type { OrcaWorkerApi } from 'orca/worker'
-import { label, nextLevel, toState, writeState, type RecapState } from './state'
+import { describe, label, nextLevel, toState, writeState, type RecapState } from './state'
 
 let current: RecapState = { enabled: false, level: 'normal' }
 let closed = false
@@ -23,9 +23,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     await orca.host.call('statusBar.update', {
       id: 'recap',
       text: label(state),
-      tooltip: state.enabled
-        ? 'Recap encendido. Clic para apagarlo.'
-        : 'Recap apagado. Clic para encenderlo.'
+      tooltip: `${describe(state)}. Clic para ${state.enabled ? 'apagarlo' : 'encenderlo'}.`
     })
   }
 
@@ -36,7 +34,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       // Primero el archivo: si no se puede escribir, el ajuste queda como estaba.
       await publish(state)
       await orca.settings.set('enabled', state.enabled)
-      return label(state)
+      return describe(state)
     })
   )
 
@@ -46,7 +44,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       const state = { ...before, level: nextLevel(before.level) }
       await publish(state)
       await orca.settings.set('level', state.level)
-      return state.enabled ? label(state) : `Nivel ${state.level}; el recap sigue apagado`
+      return describe(state)
     })
   )
 

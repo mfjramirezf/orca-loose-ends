@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, assert, beforeEach, mockHost, mountWorker, test } from 'orca/testing'
-import { toState } from './state'
+import { label, toState } from './state'
 import * as main from './worker'
 
 let folder = ''
@@ -29,18 +29,18 @@ test('al iniciar publica el estado guardado', async () => {
 
 test('el interruptor apaga y enciende sin perder el nivel', async () => {
   const worker = await mountWith({ enabled: true, level: 'breve' })
-  assert.equal(await worker.command('toggle'), 'Recap: apagado')
+  assert.equal(await worker.command('toggle'), 'Recap apagado (nivel breve al encenderlo)')
   assert.deepEqual(saved(), { enabled: false, level: 'breve' })
-  assert.equal(await worker.command('toggle'), 'Recap: breve')
+  assert.equal(await worker.command('toggle'), 'Recap encendido, nivel breve')
   assert.deepEqual(saved(), { enabled: true, level: 'breve' })
   await worker.deactivate()
 })
 
 test('cambiar nivel recorre los tres y vuelve al primero', async () => {
   const worker = await mountWith({ enabled: true, level: 'normal' })
-  assert.equal(await worker.command('cycle-level'), 'Recap: detallado')
-  assert.equal(await worker.command('cycle-level'), 'Recap: breve')
-  assert.equal(await worker.command('cycle-level'), 'Recap: normal')
+  assert.equal(await worker.command('cycle-level'), 'Recap encendido, nivel detallado')
+  assert.equal(await worker.command('cycle-level'), 'Recap encendido, nivel breve')
+  assert.equal(await worker.command('cycle-level'), 'Recap encendido, nivel normal')
   await worker.deactivate()
 })
 
@@ -80,6 +80,13 @@ test('si el archivo no se puede escribir, el ajuste no cambia', async () => {
   await assert.rejects(worker.command('toggle'))
   assert.equal(host.data().settings.enabled, true)
   assert.deepEqual(readdirSync(folder), ['state.json'])
+})
+
+test('la palabra de la barra cambia con el nivel', () => {
+  assert.equal(label({ enabled: true, level: 'breve' }), 'Rec.p')
+  assert.equal(label({ enabled: true, level: 'normal' }), 'Recap')
+  assert.equal(label({ enabled: true, level: 'detallado' }), 'Recaap')
+  assert.equal(label({ enabled: false, level: 'detallado' }), 'Recap apagado')
 })
 
 test('sin ajustes guardados rige encendido y normal', () => {

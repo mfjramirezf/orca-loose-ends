@@ -20,8 +20,19 @@ export function nextLevel(level: Level): Level {
   return LEVELS[(LEVELS.indexOf(level) + 1) % LEVELS.length]
 }
 
+// La palabra cambia de largo con el nivel, para leerlo de un vistazo en la barra.
+const WORDS: Record<Level, string> = { breve: 'Rec.p', normal: 'Recap', detallado: 'Recaap' }
+
+/** Texto del botón en la barra inferior. */
 export function label(state: RecapState): string {
-  return `Recap: ${state.enabled ? state.level : 'apagado'}`
+  return state.enabled ? WORDS[state.level] : 'Recap apagado'
+}
+
+/** Estado en palabras: el texto al pasar el mouse y lo que responden los comandos. */
+export function describe(state: RecapState): string {
+  return state.enabled
+    ? `Recap encendido, nivel ${state.level}`
+    : `Recap apagado (nivel ${state.level} al encenderlo)`
 }
 
 /** Temporal + rename: el hook nunca alcanza a leer un archivo a medio escribir. */
