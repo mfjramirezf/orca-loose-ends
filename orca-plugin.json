@@ -1,0 +1,46 @@
+{
+  "manifestVersion": 2,
+  "id": "recap-chat",
+  "name": "Recap del chat",
+  "version": "0.1.0",
+  "description": "Claude cierra sus respuestas en el chat con un recap de la sesión. Se enciende o apaga desde la barra inferior y se elige cuánto resume.",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "commands": [
+      { "id": "toggle", "title": "Recap: encender o apagar" },
+      { "id": "cycle-level", "title": "Recap: cambiar nivel" }
+    ],
+    "statusBarItems": [
+      {
+        "id": "recap",
+        "text": "Recap",
+        "icon": "file-text",
+        "tooltip": "Recap del chat",
+        "command": "toggle"
+      }
+    ],
+    "settings": [
+      {
+        "key": "enabled",
+        "title": "Mostrar recap en el chat",
+        "description": "Rige desde el siguiente mensaje que envíes.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "level",
+        "title": "Nivel de resumen",
+        "type": "string",
+        "enum": ["breve", "normal", "detallado"],
+        "enumLabels": ["Breve (1 frase)", "Normal (2 a 3 frases)", "Detallado (3 a 5 viñetas)"],
+        "default": "normal"
+      }
+    ]
+  },
+  "capabilities": [{ "kind": "settings:own" }]
+}
