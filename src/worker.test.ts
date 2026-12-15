@@ -1,14 +1,18 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, assert, beforeEach, mockHost, mountWorker, test } from 'orca/testing'
-import { icon, label, toState } from './state'
+import { label, toState } from './state'
 import * as main from './worker'
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 let folder = ''
-const saved = () => JSON.parse(readFileSync(join(folder, 'state.json'), 'utf8'))
+const savedWithOwner = () => JSON.parse(readFileSync(join(folder, 'state.json'), 'utf8'))
+const saved = () => {
+  const { owner: _owner, ...state } = savedWithOwner()
+  return state
+}
 const mountWith = (settings: Record<string, string | boolean>) =>
   mountWorker(main, { host: mockHost({ settings }) })
 
@@ -59,6 +63,13 @@ test('desactivar el plugin apaga el recap', async () => {
   assert.deepEqual(saved(), { enabled: false, level: 'normal' })
 })
 
+test('al actualizar, la copia vieja no apaga lo que ya escribió la nueva', async () => {
+  const old = await mountWith({ enabled: true, level: 'normal' })
+  writeFileSync(join(folder, 'state.json'), JSON.stringify({ enabled: true, level: 'breve', owner: 'copia-nueva' }))
+  await old.deactivate()
+  assert.deepEqual(savedWithOwner(), { enabled: true, level: 'breve', owner: 'copia-nueva' })
+})
+
 test('dos clics seguidos se anulan', async () => {
   const worker = await mountWith({ enabled: true, level: 'normal' })
   await Promise.all([worker.command('toggle'), worker.command('toggle')])
@@ -88,9 +99,7 @@ test('la palabra de la barra cambia con el nivel', () => {
   assert.equal(label({ enabled: true, level: 'breve' }), 'Rec.p')
   assert.equal(label({ enabled: true, level: 'normal' }), 'Recap')
   assert.equal(label({ enabled: true, level: 'detallado' }), 'Recaap')
-  assert.equal(label({ enabled: false, level: 'detallado' }), 'Recap')
-  assert.equal(icon({ enabled: false, level: 'detallado' }), 'close')
-  assert.equal(icon({ enabled: true, level: 'breve' }), 'file-text')
+  assert.equal(label({ enabled: false, level: 'detallado' }), '\u0336R\u0336e\u0336c\u0336a\u0336p')
 })
 
 test('un clic en el botón cambia el nivel tras el plazo del doble clic', async () => {

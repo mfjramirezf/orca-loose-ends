@@ -1,14 +1,17 @@
+import { randomUUID } from 'node:crypto'
 import type { OrcaWorkerApi } from 'orca/worker'
-import { describe, icon, label, nextLevel, toState, writeState, type RecapState } from './state'
+import { describe, label, nextLevel, stateOwner, toState, writeState, type RecapState } from './state'
 
 let current: RecapState = { enabled: false, level: 'normal' }
 let closed = false
+let instance = ''
 
 /** Plazo para que el segundo clic cuente como doble clic. */
 export const DOUBLE_CLICK_MS = 450
 
 export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   closed = false
+  instance = randomUUID()
   // Clics y cambios de ajustes pasan de a uno: dos clics seguidos no leen el mismo valor viejo.
   let queue: Promise<unknown> = Promise.resolve()
   const enqueue = <T>(task: () => Promise<T>): Promise<T> => {
@@ -21,12 +24,12 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
 
   const publish = async (state: RecapState): Promise<void> => {
     if (closed) return // `deactivate` ya dejó el recap apagado
-    writeState(state)
+    writeState(state, instance)
     current = state
     await orca.host.call('statusBar.update', {
       id: 'recap',
       text: label(state),
-      icon: icon(state),
+      icon: 'file-text', // explícito: una versión anterior ponía una ✕ y Orca la conserva hasta reiniciarse
       tooltip: `${describe(state)}. Clic: cambiar nivel. Doble clic: ${state.enabled ? 'apagar' : 'encender'}.`
     })
   }
@@ -84,5 +87,8 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
 /** Sin plugin no hay interruptor a la vista, así que el recap también se apaga. */
 export function deactivate(): void {
   closed = true
-  writeState({ ...current, enabled: false })
+  // Si otra copia ya escribió el archivo (la versión nueva, al actualizar), el estado es suyo.
+  const owner = stateOwner()
+  if (owner !== null && owner !== instance) return
+  writeState({ ...current, enabled: false }, instance)
 }
