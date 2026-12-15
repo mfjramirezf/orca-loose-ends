@@ -5,6 +5,8 @@ import { afterEach, assert, beforeEach, mockHost, mountWorker, test } from 'orca
 import { label, toState } from './state'
 import * as main from './worker'
 
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
 let folder = ''
 const saved = () => JSON.parse(readFileSync(join(folder, 'state.json'), 'utf8'))
 const mountWith = (settings: Record<string, string | boolean>) =>
@@ -86,7 +88,25 @@ test('la palabra de la barra cambia con el nivel', () => {
   assert.equal(label({ enabled: true, level: 'breve' }), 'Rec.p')
   assert.equal(label({ enabled: true, level: 'normal' }), 'Recap')
   assert.equal(label({ enabled: true, level: 'detallado' }), 'Recaap')
-  assert.equal(label({ enabled: false, level: 'detallado' }), 'Recap apagado')
+  assert.equal(label({ enabled: false, level: 'detallado' }), 'R\u0336e\u0336c\u0336a\u0336p\u0336')
+})
+
+test('un clic en el botón cambia el nivel tras el plazo del doble clic', async () => {
+  const worker = await mountWith({ enabled: true, level: 'normal' })
+  await worker.command('press')
+  assert.deepEqual(saved(), { enabled: true, level: 'normal' })
+  await wait(main.DOUBLE_CLICK_MS + 150)
+  assert.deepEqual(saved(), { enabled: true, level: 'detallado' })
+  await worker.deactivate()
+})
+
+test('doble clic en el botón enciende o apaga sin cambiar el nivel', async () => {
+  const worker = await mountWith({ enabled: true, level: 'normal' })
+  await worker.command('press')
+  assert.equal(await worker.command('press'), 'Recap apagado (nivel normal al encenderlo)')
+  await wait(main.DOUBLE_CLICK_MS + 150)
+  assert.deepEqual(saved(), { enabled: false, level: 'normal' })
+  await worker.deactivate()
 })
 
 test('sin ajustes guardados rige encendido y normal', () => {

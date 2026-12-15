@@ -4,6 +4,9 @@ import { describe, label, nextLevel, toState, writeState, type RecapState } from
 let current: RecapState = { enabled: false, level: 'normal' }
 let closed = false
 
+/** Plazo para que el segundo clic cuente como doble clic. */
+export const DOUBLE_CLICK_MS = 450
+
 export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   closed = false
   // Clics y cambios de ajustes pasan de a uno: dos clics seguidos no leen el mismo valor viejo.
@@ -23,11 +26,11 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     await orca.host.call('statusBar.update', {
       id: 'recap',
       text: label(state),
-      tooltip: `${describe(state)}. Clic para ${state.enabled ? 'apagarlo' : 'encenderlo'}.`
+      tooltip: `${describe(state)}. Clic: cambiar nivel. Doble clic: ${state.enabled ? 'apagar' : 'encender'}.`
     })
   }
 
-  orca.commands.register('toggle', () =>
+  const toggle = () =>
     enqueue(async () => {
       const before = await readState()
       const state = { ...before, enabled: !before.enabled }
@@ -36,9 +39,8 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       await orca.settings.set('enabled', state.enabled)
       return describe(state)
     })
-  )
 
-  orca.commands.register('cycle-level', () =>
+  const cycleLevel = () =>
     enqueue(async () => {
       const before = await readState()
       const state = { ...before, level: nextLevel(before.level) }
@@ -46,7 +48,27 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       await orca.settings.set('level', state.level)
       return describe(state)
     })
-  )
+
+  orca.commands.register('toggle', toggle)
+  orca.commands.register('cycle-level', cycleLevel)
+
+  // El botón de la barra: un clic cambia el nivel y dos seguidos encienden o apagan. El primer
+  // clic espera un instante por si llega el segundo; por eso el nivel cambia con ese retraso.
+  let pendingClick: ReturnType<typeof setTimeout> | undefined
+  orca.commands.register('press', () => {
+    if (pendingClick === undefined) {
+      pendingClick = setTimeout(() => {
+        pendingClick = undefined
+        cycleLevel().catch((error: unknown) =>
+          orca.log(`No se pudo cambiar el nivel: ${String(error)}`)
+        )
+      }, DOUBLE_CLICK_MS)
+      return
+    }
+    clearTimeout(pendingClick)
+    pendingClick = undefined
+    return toggle()
+  })
 
   // Cambios hechos desde los ajustes de Orca.
   orca.settings.onDidChange(() => {

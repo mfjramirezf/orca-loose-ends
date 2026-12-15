@@ -3,9 +3,10 @@
 Claude cierra sus respuestas en el chat de Orca con un recap de la sesión, como el que la
 terminal muestra sola. No hace llamadas adicionales a ningún modelo.
 
-- **Encender o apagar**: clic en el botón de la barra inferior de Orca. Dice `Rec.p` (breve),
-  `Recap` (normal), `Recaap` (detallado) o `Recap apagado`; al pasar el mouse dice el nivel.
-- **Nivel** (breve, normal, detallado): ajustes del plugin, o "Recap: cambiar nivel" en la paleta.
+- **Botón de la barra inferior de Orca**: un clic cambia el nivel; doble clic enciende o apaga.
+  Dice `Rec.p` (breve), `Recap` (normal), `Recaap` (detallado) o «Recap» tachado si está apagado;
+  al pasar el mouse dice el nivel.
+- También desde los ajustes del plugin o la paleta ("Recap: cambiar nivel", "Recap: encender o apagar").
 - Los cambios rigen desde el siguiente mensaje. Solo aplica a chats de Claude en este equipo.
 
 ## Cómo funciona
