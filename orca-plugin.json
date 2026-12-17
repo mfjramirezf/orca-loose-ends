@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "recap-chat",
   "name": "Recap del chat",
-  "version": "0.8.0",
-  "description": "Claude cierra sus respuestas en el chat con un recap de la sesión. Se enciende o apaga desde la barra inferior, se elige cuánto resume, y un panel reúne el último recap de cada chat con su proyecto y rama; un clic en el recap abre su espacio de trabajo.",
+  "version": "0.9.0",
+  "description": "Claude cierra sus respuestas en el chat con un recap de la sesión. Se enciende o apaga desde la barra inferior, se elige cuánto resume, y un panel reúne el último recap de cada chat con su proyecto y rama; un clic en el recap abre su espacio de trabajo. La barra avisa de los espacios que llevan un día o más sin actividad.",
   "engines": {
     "orca": ">=1.4.248"
   },
@@ -23,6 +23,10 @@
       {
         "id": "press",
         "title": "Recap: botón de la barra (clic: nivel; doble clic: encender o apagar)"
+      },
+      {
+        "id": "open-oldest",
+        "title": "Recap: abrir el tema sin cerrar más antiguo"
       }
     ],
     "statusBarItems": [
@@ -32,6 +36,13 @@
         "icon": "file-text",
         "tooltip": "Recap del chat",
         "command": "press"
+      },
+      {
+        "id": "pendientes",
+        "text": "Sin cerrar",
+        "icon": "warning",
+        "tooltip": "Temas sin actividad hace al menos un día",
+        "command": "open-oldest"
       }
     ],
     "settings": [

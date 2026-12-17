@@ -168,6 +168,7 @@ test('un clic en el recap abre su espacio; si la carpeta tiene varios, se elige'
   const chat = { sessionId: 'a', title: null, project: 'p', branch: null, recaps: [{ text: 'Uno.', at: NOW }], spaces: [{ id: 'e1', name: 'Espacio 1' }] }
   const requests = {
     'recaps.list': () => ({ chats: [chat] }),
+    'stale.list': () => ({ spaces: [] }),
     'space.open': ({ id }: { id: string }) => {
       if (id === 'roto') throw hostError('action_failed', 'ya no existe')
       opened.push(id)
@@ -193,9 +194,33 @@ test('un clic en el recap abre su espacio; si la carpeta tiene varios, se elige'
   await view.unmount()
 })
 
+test('el panel lista los temas sin cerrar: un clic los abre y la X deja de avisar', async () => {
+  const opened: string[] = []
+  const stale = { id: 'v', name: 'tema viejo', project: 'mi-proyecto', idleSince: Date.now() - 6 * 86_400_000, tone: 'danger' as const }
+  const requests = {
+    'recaps.list': () => ({ chats: [] }),
+    'stale.list': () => ({ spaces: [stale] }),
+    'stale.dismiss': () => ({ spaces: [] }),
+    'space.open': ({ id }: { id: string }) => {
+      opened.push(id)
+      return { opened: true }
+    }
+  }
+  const view = await mount(panel, { host: mockHost({ requests }) })
+  for (const text of ['Sin cerrar', 'tema viejo', 'mi-proyecto', '6 días']) assert.ok(view.find({ text }), text)
+  assert.equal(view.find({ type: 'Badge' })?.props.tone, 'danger')
+  await view.press({ type: 'ListItem' })
+  assert.deepEqual(opened, ['v'])
+  await view.press({ type: 'IconButton' })
+  assert.equal(view.find({ text: 'Sin cerrar' }), null)
+  assert.deepEqual([...view.errors, ...view.warnings], [])
+  await view.unmount()
+})
+
 test('el panel muestra proyecto, rama y recap, y se actualiza solo', async () => {
   const chat = { sessionId: 'a', title: 'Arreglar', project: 'mi-proyecto', branch: 'fix/arreglo', recaps: [{ text: 'Quedó listo.', at: NOW }], spaces: [] }
-  const view = await mount(panel, { host: mockHost({ requests: { 'recaps.list': () => ({ chats: [chat] }) } }) })
+  const requests = { 'recaps.list': () => ({ chats: [chat] }), 'stale.list': () => ({ spaces: [] }) }
+  const view = await mount(panel, { host: mockHost({ requests }) })
   for (const text of ['mi-proyecto', 'fix/arreglo', 'Arreglar', 'Quedó listo.']) assert.ok(view.find({ text }), text)
   await view.post('recaps.changed', { chats: [{ ...chat, recaps: [{ text: 'Publicado.', at: NOW + 1 }, ...chat.recaps] }] })
   assert.ok(view.find({ text: 'Publicado.' }))

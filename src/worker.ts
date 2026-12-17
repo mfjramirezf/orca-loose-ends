@@ -1,19 +1,23 @@
 import { randomUUID } from 'node:crypto'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { collectChats } from './history'
-import type { ChatRecaps } from './protocol'
+import type { ChatRecaps, Stale } from './protocol'
 import { spacesOf } from './spaces'
+import { idleDays, readDismissed, staleSpaces, writeDismissed } from './stale'
 import { describe, label, look, nextLevel, stateOwner, toState, writeState, type RecapState } from './state'
 
 let current: RecapState = { enabled: false, level: 'normal' }
 let closed = false
 let instance = ''
 let watcher: ReturnType<typeof setInterval> | undefined
+let staleWatcher: ReturnType<typeof setInterval> | undefined
 
 /** Plazo para que el segundo clic cuente como doble clic. */
 export const DOUBLE_CLICK_MS = 450
 /** Cada cuánto se buscan recaps nuevos mientras el panel se ha usado. */
 export const RECAPS_POLL_MS = 15_000
+/** Cada cuánto se revisan los temas botados; se mide en días, así que basta con pocas veces. */
+export const STALE_POLL_MS = 10 * 60_000
 
 export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   closed = false
@@ -127,7 +131,58 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   })
   orca.panels.handle('space.open', ({ id }) => orca.host.call('workspace.open', { workspaceId: id }))
 
+  // Temas botados: se revisan siempre, aunque el panel no se abra, porque el aviso va en la barra.
+  let stale: Stale[] = []
+  let postedStale = ''
+  const showStale = async (spaces: Stale[]): Promise<Stale[]> => {
+    stale = spaces
+    const signature = JSON.stringify(spaces)
+    if (signature !== postedStale) orca.panels.post('stale.changed', { spaces })
+    postedStale = signature
+    await orca.host.call('statusBar.update', { id: 'pendientes', ...staleLook(spaces, Date.now()) })
+    return spaces
+  }
+  const refreshStale = async (): Promise<Stale[]> => {
+    const { workspaces } = await orca.host.call('workspace.list', { includeStatus: true })
+    return showStale(staleSpaces(workspaces, Date.now(), readDismissed()))
+  }
+  const logStaleFailure = (error: unknown) => orca.log(`No se pudieron revisar los temas botados: ${String(error)}`)
+  orca.panels.handle('stale.list', async () => ({ spaces: await refreshStale() }))
+  orca.panels.handle('stale.dismiss', async ({ id }) => {
+    const target = stale.find((space) => space.id === id)
+    if (target) writeDismissed({ ...readDismissed(), [id]: target.idleSince })
+    return { spaces: await refreshStale() }
+  })
+  // El botón de la barra lleva al tema más olvidado.
+  orca.commands.register('open-oldest', async () => {
+    const oldest = stale[0]
+    if (!oldest) return 'No hay temas botados'
+    await orca.host.call('workspace.open', { workspaceId: oldest.id })
+    return `Abierto ${oldest.name}`
+  })
+  if (!closed) {
+    clearInterval(staleWatcher) // de una activación anterior sin `deactivate`
+    staleWatcher = setInterval(() => refreshStale().catch(logStaleFailure), STALE_POLL_MS)
+    staleWatcher.unref()
+  }
+
   await enqueue(async () => publish(await readState()))
+  await refreshStale().catch(logStaleFailure)
+}
+
+/** El botón de temas botados: oculto si no hay ninguno; rojo si alguno pasó los cinco días. */
+export function staleLook(spaces: readonly Stale[], now: number) {
+  if (spaces.length === 0) return { visible: false }
+  const urgent = spaces.some(({ tone }) => tone === 'danger')
+  const lines = spaces.slice(0, 5).map(({ name, idleSince }) => `${name}: ${idleDays(idleSince, now)}`)
+  if (spaces.length > 5) lines.push(`y ${spaces.length - 5} más`)
+  return {
+    visible: true,
+    text: spaces.length === 1 ? '1 sin cerrar' : `${spaces.length} sin cerrar`,
+    icon: urgent ? ('error' as const) : ('warning' as const),
+    tone: urgent ? ('danger' as const) : ('warning' as const),
+    tooltip: `Sin actividad:\n${lines.join('\n')}\nClic: abrir el más antiguo.`
+  }
 }
 
 /** Sin plugin no hay interruptor a la vista, así que el recap también se apaga. */
@@ -135,6 +190,8 @@ export function deactivate(): void {
   closed = true
   clearInterval(watcher)
   watcher = undefined
+  clearInterval(staleWatcher)
+  staleWatcher = undefined
   // Si otra copia ya escribió el archivo (la versión nueva, al actualizar), el estado es suyo.
   const owner = stateOwner()
   if (owner !== null && owner !== instance) return

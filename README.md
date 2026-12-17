@@ -15,6 +15,11 @@ terminal muestra sola. No hace llamadas adicionales a ningún modelo.
   exacto, así que con varios chats en el espacio la pestaña se elige a mano. Si varios espacios
   comparten la carpeta, el recap muestra un botón por cada uno; si el espacio ya no existe, no
   hay enlace.
+- **Temas sin cerrar**: un espacio abierto que lleva un día completo sin actividad aparece en la
+  barra inferior ("N sin cerrar", amarillo) y arriba del panel; desde los cinco días, en rojo. Un
+  clic en la barra abre el más antiguo. La X del panel deja de avisar por ese espacio hasta que
+  tenga actividad nueva (se guarda en `~/.claude/recap-chat-descartados.json`). No cuentan las
+  carpetas principales de los repositorios, que son el proyecto mismo. Se revisa cada 10 minutos.
 - Los cambios rigen desde el siguiente mensaje. Solo aplica a chats de Claude en este equipo.
 
 ## Cómo funciona
@@ -29,7 +34,8 @@ Los textos de cada nivel están en el hook; los nombres de los niveles deben coi
 ## Accesos
 
 - `settings:own`: guardar el interruptor y el nivel.
-- `workspace:read`: saber en qué espacio está la carpeta de cada chat.
+- `workspace:read`: saber en qué espacio está la carpeta de cada chat y cuándo tuvo actividad cada
+  espacio.
 - `workspace:write`: abrir ese espacio. Orca lo entrega junto con renombrar, ocultar y abrir
   archivos; el plugin solo usa abrir.
 

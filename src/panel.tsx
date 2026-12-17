@@ -7,6 +7,7 @@ import {
   Callout,
   Collapsible,
   EmptyState,
+  IconButton,
   List,
   ListItem,
   plugin,
@@ -20,10 +21,12 @@ import {
   Text,
   type PanelContext
 } from 'orca'
-import type { ChatRecaps, Recap, Space } from './protocol'
+import type { ChatRecaps, Recap, Space, Stale } from './protocol'
 
 /** Lo último que respondió el worker; null hasta la primera respuesta. */
 const chats = atom<ChatRecaps[] | null>(null)
+/** Espacios sin actividad hace al menos un día, del más olvidado al más reciente. */
+const staleSpaces = atom<Stale[]>([])
 const failure = atom<string | null>(null)
 /** Por qué no se pudo abrir el último espacio; null si se abrió. */
 const openFailure = atom<string | null>(null)
@@ -39,6 +42,65 @@ export function setup(ctx: PanelContext): void {
     .request('recaps.list')
     .then((answer) => show(answer.chats))
     .catch((error: unknown) => set(failure, String(error)))
+  ctx.subscriptions.push(plugin.on('stale.changed', (payload) => set(staleSpaces, payload.spaces)))
+  plugin
+    .request('stale.list')
+    .then((answer) => set(staleSpaces, answer.spaces))
+    .catch((error: unknown) => set(openFailure, `Temas sin cerrar: ${String(error)}`))
+}
+
+async function dismiss(space: Stale): Promise<void> {
+  try {
+    set(staleSpaces, (await plugin.request('stale.dismiss', { id: space.id })).spaces)
+  } catch (error) {
+    set(openFailure, `${space.name}: ${String(error)}`)
+  }
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+/** Lo que quedó abierto sin actividad: un clic lo abre; la X deja de avisar por él. */
+function Unfinished({ spaces }: { spaces: Stale[] }) {
+  const now = Date.now()
+  return (
+    <Stack gap="xs">
+      <Text weight="semibold" size="sm">
+        Sin cerrar
+      </Text>
+      {spaces.map((space) => {
+        const days = Math.floor((now - space.idleSince) / DAY_MS)
+        return (
+          <Row key={space.id} gap="xs" align="center">
+            <List>
+              <ListItem onPress={() => openSpace(space)}>
+                <Stack gap="xs">
+                  <Row gap="sm" align="center">
+                    <Badge tone={space.tone}>{days === 1 ? '1 día' : `${days} días`}</Badge>
+                    <Text size="sm" truncate>
+                      {space.name}
+                    </Text>
+                  </Row>
+                  {space.project ? (
+                    <Text muted size="xs" truncate>
+                      {space.project}
+                    </Text>
+                  ) : null}
+                </Stack>
+              </ListItem>
+            </List>
+            <IconButton
+              icon="close"
+              label={`Dejar de avisar por ${space.name}`}
+              tooltip="Dejar de avisar hasta que vuelva a tener actividad"
+              variant="ghost"
+              size="xs"
+              onPress={() => dismiss(space)}
+            />
+          </Row>
+        )
+      })}
+    </Stack>
+  )
 }
 
 async function openSpace(space: Space): Promise<void> {
@@ -130,10 +192,9 @@ function Chat({ chat }: { chat: ChatRecaps }) {
   )
 }
 
-export default function Panel() {
+function Recaps() {
   const list = read(chats)
   const error = read(failure)
-  const notOpened = read(openFailure)
   if (error) return <EmptyState icon="warning" title="No se pudieron leer los recaps" description={error} />
   if (list === null) return <Spinner label="Buscando recaps" />
   if (list.length === 0) {
@@ -147,17 +208,33 @@ export default function Panel() {
   }
   return (
     <Stack gap="md">
-      {notOpened ? (
-        <Callout tone="warning" title="No se pudo abrir el espacio">
-          {notOpened}
-        </Callout>
-      ) : null}
       {list.map((chat, index) => (
         <Stack key={chat.sessionId} gap="md">
           {index > 0 ? <Separator /> : null}
           <Chat chat={chat} />
         </Stack>
       ))}
+    </Stack>
+  )
+}
+
+export default function Panel() {
+  const notOpened = read(openFailure)
+  const unfinished = read(staleSpaces)
+  return (
+    <Stack gap="md">
+      {notOpened ? (
+        <Callout tone="warning" title="No se pudo completar la acción">
+          {notOpened}
+        </Callout>
+      ) : null}
+      {unfinished.length > 0 ? (
+        <Stack gap="md">
+          <Unfinished spaces={unfinished} />
+          <Separator />
+        </Stack>
+      ) : null}
+      <Recaps />
     </Stack>
   )
 }
