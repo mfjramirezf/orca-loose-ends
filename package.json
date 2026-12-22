@@ -1,6 +1,12 @@
 {
   "private": true,
   "type": "module",
-  "scripts": { "typecheck": "tsc -p . --noEmit" },
-  "devDependencies": { "@types/node": "^24.0.0", "typescript": "^5.9.0" }
+  "scripts": {
+    "typecheck": "tsc -p . --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "linkedom": "^0.18.15",
+    "typescript": "^5.9.0"
+  }
 }

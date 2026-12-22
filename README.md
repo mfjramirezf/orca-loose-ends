@@ -10,9 +10,9 @@ de trabajo que quedaron sin cerrar. No hace llamadas adicionales a ningún model
 - También desde los ajustes del plugin o la paleta ("Recap: cambiar nivel", "Recap: encender o apagar").
 - **Temas sin cerrar**: un espacio abierto que lleva un día completo sin actividad aparece en la
   barra inferior ("N sin cerrar", amarillo) y en el panel "Sin cerrar" de la barra lateral derecha; desde los cinco días, en rojo. Un
-  clic en la barra abre el más antiguo; un clic en el panel, el elegido. La X del panel deja de avisar por ese espacio hasta que
-  tenga actividad nueva (se guarda en `~/.claude/recap-chat-descartados.json`). No cuentan las
-  carpetas principales de los repositorios, que son el proyecto mismo. Se revisa cada 10 minutos.
+  clic en la barra abre el más antiguo; un clic en el panel, el elegido. La X del panel, que aparece al pasar el mouse sobre la fila, deja de avisar por ese espacio hasta que
+  tenga actividad nueva (se guarda en `~/.claude/recap-chat-descartados.json`). No cuentan los
+  bots de Orca ni las carpetas principales de los repositorios, que son el proyecto mismo. Se revisa cada 10 minutos.
 - Los cambios del recap rigen desde el siguiente mensaje. Solo aplica a chats de Claude en este equipo.
 
 ## Cómo funciona
@@ -30,6 +30,18 @@ Los textos de cada nivel están en el hook; los nombres de los niveles deben coi
 - `workspace:read`: saber cuándo tuvo actividad cada espacio.
 - `workspace:write`: abrir un espacio. Orca lo entrega junto con renombrar, ocultar y abrir
   archivos; el plugin solo usa abrir.
+
+## Diseño del panel
+
+Es una página propia (`src/panel/`) y no componentes de Orca: estos no bajan de 12 px ni llegan a los
+bordes. Copia las medidas de la barra lateral de Orca (títulos de 12, texto secundario de 11, tiempos
+de 10) y toma los colores del tema. Si Orca cambia su estilo, se ajusta a mano en `base.css`.
+`base.css`, `dom.ts` y `mount.ts` son iguales en `hilo-chat` y `recap-chat`: un cambio va en ambos.
+
+## Créditos
+
+- Íconos de [Lucide](https://lucide.dev) (licencia ISC).
+- Tipografía [Geist](https://github.com/vercel/geist-font) (SIL OFL 1.1, en `src/panel/fonts/OFL.txt`).
 
 ## Desarrollo
 

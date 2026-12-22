@@ -21,6 +21,9 @@ export function isMainCheckout(path: string): boolean {
   return statSync(join(path, '.git'), { throwIfNoEntry: false })?.isDirectory() === true
 }
 
+/** Cada bot de Orca tiene un espacio en `~/.orca/bots`; un bot no es un tema que se cierre. */
+const isBot = (path: string) => /[\\/]\.orca[\\/]bots[\\/]/.test(path)
+
 /**
  * Los espacios de este equipo sin actividad hace al menos un día, del más olvidado al más
  * reciente. Uno descartado vuelve a aparecer si tiene actividad nueva y otra vez se abandona.
@@ -35,8 +38,8 @@ export function staleSpaces(
     .filter(({ hostId }) => hostId === null || hostId === 'local')
     .flatMap(({ id, name, project, path, status }) => {
       const idleSince = status?.lastActivityAt
-      if (typeof idleSince !== 'number' || now - idleSince < WARN_AFTER_MS) return []
-      if (dismissed[id] === idleSince || isMain(path)) return []
+      if (!idleSince || now - idleSince < WARN_AFTER_MS) return []
+      if (dismissed[id] === idleSince || isBot(path) || isMain(path)) return []
       const tone = now - idleSince >= ALERT_AFTER_MS ? 'danger' : 'warning'
       return [{ id, name, project: project ?? null, idleSince, tone } satisfies Stale]
     })

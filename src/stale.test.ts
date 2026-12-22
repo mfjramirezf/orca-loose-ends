@@ -40,8 +40,8 @@ test('avisa desde el día completo, en rojo desde el quinto, del más olvidado a
   )
 })
 
-test('no cuenta la carpeta principal, otros equipos ni espacios sin dato de actividad', () => {
-  const workspaces = [space('principal', 9), space('remoto', 9, { hostId: 'ssh:servidor' }), space('sin-dato', null), space('suelto', 9, { hostId: null })]
+test('no cuenta la carpeta principal, los bots, otros equipos ni espacios sin dato de actividad', () => {
+  const workspaces = [space('principal', 9), space('remoto', 9, { hostId: 'ssh:servidor' }), space('sin-dato', null), space('fecha-vacia', NOW / DAY), space('bot', 9, { path: 'C:\\Users\\x\\.orca\\bots\\seguridad' }), space('suelto', 9, { hostId: null })]
   const found = staleSpaces(workspaces, NOW, {}, (path) => path.endsWith('principal'))
   assert.deepEqual(found.map(({ id }) => id), ['suelto'])
 })

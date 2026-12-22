@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "recap-chat",
   "name": "Recap del chat",
-  "version": "0.10.1",
+  "version": "0.11.0",
   "description": "Avisa en la barra inferior de los espacios que llevan un día o más sin actividad y los lista en un panel para retomarlos con un clic. Además, si se enciende, Claude cierra sus respuestas en el chat con un recap de la sesión, con tres niveles de detalle.",
   "engines": {
     "orca": ">=1.4.248"
@@ -75,8 +75,7 @@
         "id": "sin-cerrar",
         "title": "Sin cerrar",
         "icon": "flag",
-        "entry": "src/panel.tsx",
-        "ui": "components"
+        "entry": "src/panel/index.html"
       }
     ]
   },
