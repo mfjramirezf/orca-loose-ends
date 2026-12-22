@@ -68,7 +68,7 @@ function Unfinished({ space }: { space: Stale }) {
           <Stack gap="xs">
             <Row gap="sm" align="center">
               <Badge tone={space.tone}>{days === 1 ? '1 día' : `${days} días`}</Badge>
-              <Text size="sm" truncate>
+              <Text size="xs" truncate>
                 {space.name}
               </Text>
             </Row>
