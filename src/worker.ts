@@ -1,21 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import type { OrcaWorkerApi } from 'orca/worker'
-import { collectChats } from './history'
-import type { ChatRecaps, Stale } from './protocol'
-import { spacesOf } from './spaces'
+import type { Stale } from './protocol'
 import { idleDays, readDismissed, staleSpaces, writeDismissed } from './stale'
 import { describe, label, look, nextLevel, stateOwner, toState, writeState, type RecapState } from './state'
 
 let current: RecapState = { enabled: false, level: 'normal' }
 let closed = false
 let instance = ''
-let watcher: ReturnType<typeof setInterval> | undefined
 let staleWatcher: ReturnType<typeof setInterval> | undefined
 
 /** Plazo para que el segundo clic cuente como doble clic. */
 export const DOUBLE_CLICK_MS = 450
-/** Cada cuánto se buscan recaps nuevos mientras el panel se ha usado. */
-export const RECAPS_POLL_MS = 15_000
 /** Cada cuánto se revisan los temas botados; se mide en días, así que basta con pocas veces. */
 export const STALE_POLL_MS = 10 * 60_000
 
@@ -91,44 +86,6 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     )
   })
 
-  // Panel: la primera consulta arranca una revisión periódica que avisa solo si algo cambió.
-  let posted = ''
-  let reading: Promise<ChatRecaps[]> | undefined // una lectura a la vez, compartida
-  const listWorkspaces = async () => {
-    try {
-      return (await orca.host.call('workspace.list')).workspaces
-    } catch (error) {
-      // Los recaps se leen igual; solo quedan sin enlace hasta la próxima revisión.
-      orca.log(`No se pudieron leer los espacios de trabajo: ${String(error)}`)
-      return []
-    }
-  }
-  const readChats = async (): Promise<ChatRecaps[]> => {
-    const [found, workspaces] = await Promise.all([collectChats(), listWorkspaces()])
-    return found.map(({ folder, ...chat }) => ({ ...chat, spaces: spacesOf(folder, workspaces) }))
-  }
-  const refresh = (): Promise<ChatRecaps[]> => {
-    reading ??= readChats()
-      .then((chats) => {
-        const signature = JSON.stringify(chats)
-        if (signature !== posted) orca.panels.post('recaps.changed', { chats })
-        posted = signature
-        return chats
-      })
-      .finally(() => {
-        reading = undefined
-      })
-    return reading
-  }
-  orca.panels.handle('recaps.list', async () => {
-    if (watcher === undefined && !closed) {
-      watcher = setInterval(() => {
-        refresh().catch((error: unknown) => orca.log(`No se pudieron leer los recaps: ${String(error)}`))
-      }, RECAPS_POLL_MS)
-      watcher.unref()
-    }
-    return { chats: await refresh() }
-  })
   orca.panels.handle('space.open', ({ id }) => orca.host.call('workspace.open', { workspaceId: id }))
 
   // Temas botados: se revisan siempre, aunque el panel no se abra, porque el aviso va en la barra.
@@ -188,8 +145,6 @@ export function staleLook(spaces: readonly Stale[], now: number) {
 /** Sin plugin no hay interruptor a la vista, así que el recap también se apaga. */
 export function deactivate(): void {
   closed = true
-  clearInterval(watcher)
-  watcher = undefined
   clearInterval(staleWatcher)
   staleWatcher = undefined
   // Si otra copia ya escribió el archivo (la versión nueva, al actualizar), el estado es suyo.

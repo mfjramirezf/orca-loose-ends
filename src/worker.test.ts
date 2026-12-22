@@ -122,7 +122,7 @@ test('doble clic en el botón enciende o apaga sin cambiar el nivel', async () =
   await worker.deactivate()
 })
 
-test('sin ajustes guardados rige encendido y normal', () => {
-  assert.deepEqual(toState({}), { enabled: true, level: 'normal' })
-  assert.deepEqual(toState({ level: 'otro' }), { enabled: true, level: 'normal' })
+test('sin ajustes guardados rige apagado y normal', () => {
+  assert.deepEqual(toState({}), { enabled: false, level: 'normal' })
+  assert.deepEqual(toState({ level: 'otro' }), { enabled: false, level: 'normal' })
 })

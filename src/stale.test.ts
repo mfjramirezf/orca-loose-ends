@@ -12,11 +12,9 @@ let folder = ''
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'recap-chat-botados-'))
   process.env.RECAP_CHAT_STATE = join(folder, 'state.json')
-  process.env.RECAP_CHAT_PROJECTS = join(folder, 'sin-historiales')
 })
 afterEach(() => {
   delete process.env.RECAP_CHAT_STATE
-  delete process.env.RECAP_CHAT_PROJECTS
   rmSync(folder, { recursive: true })
 })
 

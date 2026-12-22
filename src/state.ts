@@ -13,7 +13,7 @@ export function statePath(): string {
 
 export function toState(settings: Record<string, unknown>): RecapState {
   const level = LEVELS.find((candidate) => candidate === settings.level) ?? 'normal'
-  return { enabled: settings.enabled !== false, level }
+  return { enabled: settings.enabled === true, level }
 }
 
 export function nextLevel(level: Level): Level {

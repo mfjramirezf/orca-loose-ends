@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "recap-chat",
   "name": "Recap del chat",
-  "version": "0.9.0",
-  "description": "Claude cierra sus respuestas en el chat con un recap de la sesión. Se enciende o apaga desde la barra inferior, se elige cuánto resume, y un panel reúne el último recap de cada chat con su proyecto y rama; un clic en el recap abre su espacio de trabajo. La barra avisa de los espacios que llevan un día o más sin actividad.",
+  "version": "0.10.0",
+  "description": "Avisa en la barra inferior de los espacios que llevan un día o más sin actividad y los lista en un panel para retomarlos con un clic. Además, si se enciende, Claude cierra sus respuestas en el chat con un recap de la sesión, con tres niveles de detalle.",
   "engines": {
     "orca": ">=1.4.248"
   },
@@ -51,7 +51,7 @@
         "title": "Mostrar recap en el chat",
         "description": "Rige desde el siguiente mensaje que envíes.",
         "type": "boolean",
-        "default": true
+        "default": false
       },
       {
         "key": "level",
@@ -72,9 +72,9 @@
     ],
     "panels": [
       {
-        "id": "recaps",
-        "title": "Recaps",
-        "icon": "file-text",
+        "id": "sin-cerrar",
+        "title": "Sin cerrar",
+        "icon": "flag",
         "entry": "src/panel.tsx",
         "ui": "components"
       }
