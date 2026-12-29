@@ -75,8 +75,9 @@ export function readDismissed(report: (problem: string) => void): Record<string,
     // queda en null: se trata igual que una forma desconocida
   }
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    renameSync(dismissedPath(), `${dismissedPath()}.damaged`)
-    report(`The dismissed list was damaged and was set aside in ${dismissedPath()}.damaged`)
+    const aside = `${dismissedPath()}.${Date.now()}.damaged`
+    renameSync(dismissedPath(), aside)
+    report(`The dismissed list was damaged and was set aside in ${aside}`)
     return {}
   }
   return Object.fromEntries(

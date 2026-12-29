@@ -2,7 +2,7 @@ import type { OrcaWorkerApi } from 'orca/worker'
 import { clip, savedLocale, saveLocale } from './data'
 import { messagesFor } from './messages'
 import { fill } from './panel/locale.ts'
-import type { Stale } from './protocol'
+import type { Stale, StaleList } from './protocol'
 import { idleDays, readDismissed, staleSpaces, writeDismissed } from './stale'
 
 let staleWatcher: ReturnType<typeof setInterval> | undefined
@@ -30,16 +30,19 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
 
   // Temas botados: se revisan siempre, aunque el panel no se abra, porque el aviso va en la barra.
   let stale: Stale[] = []
+  let incomplete = false
   let postedStale = ''
-  const showStale = async (spaces: Stale[], partial: boolean): Promise<Stale[]> => {
+  const showStale = async (spaces: Stale[], partial: boolean): Promise<StaleList> => {
     stale = spaces
-    const signature = JSON.stringify(spaces)
-    if (signature !== postedStale) orca.panels.post('stale.changed', { spaces })
+    incomplete = partial
+    const list = { spaces, partial }
+    const signature = JSON.stringify(list)
+    if (signature !== postedStale) orca.panels.post('stale.changed', list)
     postedStale = signature
     await orca.host.call('statusBar.update', { id: 'loose-ends', ...staleLook(spaces, Date.now(), locale, partial) })
-    return spaces
+    return list
   }
-  const refreshStale = async (): Promise<Stale[]> => {
+  const refreshStale = async (): Promise<StaleList> => {
     try {
       const { workspaces, truncated, statusTruncated } = await orca.host.call('workspace.list', { includeStatus: true })
       const spaces = staleSpaces(workspaces, Date.now(), readDismissed(orca.log))
@@ -60,19 +63,19 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
         orca.log(`Could not remember the language: ${String(error)}`) // rige igual hasta reiniciar
       }
     }
-    return { spaces: await enqueue(refreshStale) }
+    return enqueue(refreshStale)
   })
   orca.panels.handle('stale.dismiss', ({ id }) =>
     enqueue(async () => {
       const target = stale.find((space) => space.id === id)
       if (target) writeDismissed({ ...readDismissed(orca.log), [id]: target.idleSince })
-      return { spaces: await refreshStale() }
+      return refreshStale()
     })
   )
   // El botón de la barra lleva al tema más olvidado.
   orca.commands.register('open-oldest', async () => {
     const oldest = stale[0]
-    if (!oldest) return say.emptyTitle
+    if (!oldest) return incomplete ? say.partial : say.emptyTitle
     await orca.host.call('workspace.open', { workspaceId: oldest.id })
     return fill(say.opened, { name: oldest.name })
   })

@@ -11,7 +11,7 @@ real ones. Only 0.13.1 and later are published.
 First public version (beta).
 
 - A damaged file of dismissed workspaces is set aside instead of stopping every reminder.
-- If Orca returns only part of the list, the count says so ("20+").
+- If Orca returns only part of the list, the count ("20+") and the panel say so.
 - Dismissing with the keyboard moves on to the next row.
 - Clearer empty state in Korean, Russian and Chinese.
 

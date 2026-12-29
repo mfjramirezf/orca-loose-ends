@@ -2,7 +2,7 @@
 // Orca porque estos no bajan de 12 px ni llegan a los bordes. Sin paso de compilación: Orca quita los
 // tipos al cargarlo.
 import type { PluginBridgeApi } from 'orca/host'
-import type { Stale } from '../protocol'
+import type { Stale, StaleList } from '../protocol'
 import { messagesFor } from '../messages.ts'
 import { button, el, empty, icon, redraw, refreshTimes, speak, timeSince } from './dom.ts'
 import { fill } from './locale.ts'
@@ -17,13 +17,16 @@ export function start(bridge: Bridge, locale: string): () => void {
   document.querySelector('.skeleton')?.setAttribute('aria-label', say.loading)
   /** Del más olvidado al más reciente; null hasta la primera respuesta del worker. */
   let spaces: Stale[] | null = null
+  /** Orca recortó la lista: puede haber más. */
+  let partial = false
   /** Por qué no se pudo leer la lista; null si se leyó. */
   let failure: string | null = null
   /** Por qué falló el último clic; null si funcionó. */
   let actionFailure: string | null = null
 
-  const show = (next: Stale[]) => {
-    spaces = next
+  const show = (next: StaleList) => {
+    spaces = next.spaces
+    partial = next.partial
     failure = null
     draw()
   }
@@ -45,7 +48,7 @@ export function start(bridge: Bridge, locale: string): () => void {
   const dismiss = (space: Stale) =>
     attempt(space, async () => {
       const row = spaces?.findIndex(({ id }) => id === space.id) ?? 0
-      show((await bridge.request('stale.dismiss', { id: space.id })).spaces)
+      show(await bridge.request('stale.dismiss', { id: space.id }))
       // El botón con el foco ya no existe: sigue en la fila que ocupó su lugar.
       const rest = document.querySelectorAll<HTMLElement>('.dismiss')
       if (!document.activeElement?.closest('.space')?.isConnected) rest[Math.min(row, rest.length - 1)]?.focus()
@@ -79,24 +82,26 @@ export function start(bridge: Bridge, locale: string): () => void {
     if (spaces.length === 0) {
       redraw(
         notice,
-        empty('check', say.emptyTitle, say.emptyText)
+        partial ? empty('warning', say.inactive, say.partial) : empty('check', say.emptyTitle, say.emptyText)
       )
       return
     }
     redraw(
       notice,
-      el('header', '', el('h2', '', say.inactive), el('span', 'count', String(spaces.length))),
+      el('header', '', el('h2', '', say.inactive), el('span', 'count', `${spaces.length}${partial ? '+' : ''}`)),
+      partial ? el('p', 'notice', say.partial) : null,
       el('ul', 'spaces scroll', ...spaces.map(unfinished))
     )
   }
 
-  const subscription = bridge.on('stale.changed', (payload) => show(payload.spaces))
+  const subscription = bridge.on('stale.changed', show)
   bridge
     .request('stale.list', { locale })
     .then((answer) => {
-      if (spaces === null) show(answer.spaces) // si ya llegó un aviso, es más nuevo que esta respuesta
+      if (spaces === null) show(answer) // si ya llegó un aviso, es más nuevo que esta respuesta
     })
     .catch((error: unknown) => {
+      if (spaces !== null) return // hay una lista buena, y más nueva
       failure = message(error)
       draw()
     })

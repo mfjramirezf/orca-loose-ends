@@ -71,7 +71,7 @@ test('un archivo de descartes dañado se aparta y se reporta, y los avisos sigue
     const problems: string[] = []
     assert.deepEqual(readDismissed((problem) => problems.push(problem)), {})
     assert.equal(problems.length, 1)
-    assert.equal(readFileSync(join(folder, 'dismissed.json.damaged'), 'utf8'), damaged)
+    assert.equal(readFileSync(problems[0].split(' set aside in ')[1], 'utf8'), damaged)
     assert.deepEqual(readDismissed(() => assert.fail('ya se apartó')), {})
   }
 })
@@ -83,9 +83,12 @@ test('si Orca entrega la lista incompleta, la barra lo dice; y si el idioma no s
   const host = mockHost({ results: { 'workspace.list': { workspaces: [forgotten], truncated: true } } })
   const worker = await mountWorker(main, { host })
   try {
-    const { spaces } = await worker.request('stale.list', { locale: 'pt' })
+    const { spaces, partial } = await worker.request('stale.list', { locale: 'pt' })
     assert.equal(spaces.length, 1)
+    assert.equal(partial, true)
     assert.equal((host.callsOf('statusBar.update').at(-1) as { text: string }).text, '1+ pontas soltas')
+    await worker.request('stale.dismiss', { id: 'viejo' })
+    assert.match(String(await worker.command('open-oldest')), /só uma parte/)
   } finally {
     await worker.deactivate()
   }

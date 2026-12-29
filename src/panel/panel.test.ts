@@ -14,8 +14,8 @@ const stale: Stale = {
 test('lista los temas sin cerrar: un clic los abre y la X deja de avisar', async () => {
   const opened: string[] = []
   const view = await mountPanel(start, {
-    'stale.list': () => ({ spaces: [stale] }),
-    'stale.dismiss': () => ({ spaces: [] }),
+    'stale.list': () => ({ spaces: [stale], partial: false }),
+    'stale.dismiss': () => ({ spaces: [], partial: false }),
     'space.open': ({ id }: { id: string }) => {
       if (id === 'roto') throw new Error('ya no existe')
       opened.push(id)
@@ -27,7 +27,7 @@ test('lista los temas sin cerrar: un clic los abre y la X deja de avisar', async
   await view.press('.open')
   assert.deepEqual(opened, ['v'])
 
-  view.post('stale.changed', { spaces: [{ ...stale, id: 'roto', name: '<b>roto</b>', tone: 'warning' }] })
+  view.post('stale.changed', { spaces: [{ ...stale, id: 'roto', name: '<b>roto</b>', tone: 'warning' }], partial: false })
   assert.deepEqual(view.all('b'), [])
   await view.press('.open')
   assert.ok(view.texts('.notice')[0]?.includes('ya no existe'))
@@ -41,13 +41,25 @@ test('lista los temas sin cerrar: un clic los abre y la X deja de avisar', async
 test('al descartar con el teclado, el foco pasa a la fila siguiente', async () => {
   const rows = ['a', 'b', 'c'].map((id) => ({ ...stale, id, name: id }))
   const view = await mountPanel(start, {
-    'stale.list': () => ({ spaces: rows }),
-    'stale.dismiss': ({ id }: { id: string }) => ({ spaces: rows.filter((row) => row.id !== id) })
+    'stale.list': () => ({ spaces: rows, partial: false }),
+    'stale.dismiss': ({ id }: { id: string }) => ({ spaces: rows.filter((row) => row.id !== id), partial: false })
   })
   view.all('.dismiss')[1].focus()
   view.all('.dismiss')[1].click()
   await new Promise((resolve) => setTimeout(resolve, 0))
   assert.equal((document.activeElement as HTMLElement).dataset.key, 'dismiss:c')
+  view.unmount()
+})
+
+test('una lista incompleta no se muestra como completa', async () => {
+  const view = await mountPanel(start, {
+    'stale.list': () => ({ spaces: [stale], partial: true }),
+    'stale.dismiss': () => ({ spaces: [], partial: true })
+  })
+  assert.deepEqual(view.texts('.count'), ['1+'])
+  await view.press('.dismiss')
+  assert.ok(view.text().includes('solo una parte'))
+  assert.equal(view.text().includes('Nada sin cerrar'), false)
   view.unmount()
 })
 
