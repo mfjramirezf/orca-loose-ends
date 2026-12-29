@@ -1,5 +1,5 @@
 // Espacios de trabajo que siguen abiertos sin que nadie los toque: temas que quedaron botados.
-import { readFileSync, statSync } from 'node:fs'
+import { readFileSync, renameSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { HostResult } from 'orca/host'
 import type { Stale } from './protocol'
@@ -59,16 +59,25 @@ export function idleDays(idleSince: number, now: number, locale: string): string
 /** Los descartes: espacio → actividad al descartarlo. */
 const dismissedPath = () => dataPath('dismissed.json')
 
-export function readDismissed(): Record<string, number> {
+/** Un archivo dañado se aparta y se reporta: si no, cada revisión fallaría y no habría más avisos. */
+export function readDismissed(report: (problem: string) => void): Record<string, number> {
   let text: string
   try {
     text = readFileSync(dismissedPath(), 'utf8')
-  } catch {
-    return {} // todavía no se ha descartado nada
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {} // todavía no se ha descartado nada
+    throw error
   }
-  const parsed: unknown = JSON.parse(text)
+  let parsed: unknown = null
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    // queda en null: se trata igual que una forma desconocida
+  }
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    throw new Error(`${dismissedPath()} no tiene la forma esperada`)
+    renameSync(dismissedPath(), `${dismissedPath()}.damaged`)
+    report(`The dismissed list was damaged and was set aside in ${dismissedPath()}.damaged`)
+    return {}
   }
   return Object.fromEntries(
     Object.entries(parsed).filter((entry): entry is [string, number] => typeof entry[1] === 'number')

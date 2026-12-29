@@ -43,7 +43,13 @@ export function start(bridge: Bridge, locale: string): () => void {
       await bridge.request('space.open', { id: space.id })
     })
   const dismiss = (space: Stale) =>
-    attempt(space, async () => show((await bridge.request('stale.dismiss', { id: space.id })).spaces))
+    attempt(space, async () => {
+      const row = spaces?.findIndex(({ id }) => id === space.id) ?? 0
+      show((await bridge.request('stale.dismiss', { id: space.id })).spaces)
+      // El botón con el foco ya no existe: sigue en la fila que ocupó su lugar.
+      const rest = document.querySelectorAll<HTMLElement>('.dismiss')
+      if (!document.activeElement?.closest('.space')?.isConnected) rest[Math.min(row, rest.length - 1)]?.focus()
+    })
 
   /** Un clic en la fila abre el espacio; la X deja de avisar por él. */
   const unfinished = (space: Stale) => {
@@ -87,7 +93,9 @@ export function start(bridge: Bridge, locale: string): () => void {
   const subscription = bridge.on('stale.changed', (payload) => show(payload.spaces))
   bridge
     .request('stale.list', { locale })
-    .then((answer) => show(answer.spaces))
+    .then((answer) => {
+      if (spaces === null) show(answer.spaces) // si ya llegó un aviso, es más nuevo que esta respuesta
+    })
     .catch((error: unknown) => {
       failure = message(error)
       draw()

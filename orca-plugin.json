@@ -3,7 +3,7 @@
   "manifestVersion": 2,
   "id": "loose-ends",
   "name": "Loose Ends",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "Spots the workspaces you left hanging: after a day without activity they show up in the status bar and a panel, one click from being picked up again. In 11 languages.",
   "author": {
     "name": "Marcos Ramírez F.",
@@ -23,7 +23,7 @@
     },
     {
       "path": "media/2-status-bar.png",
-      "alt": "Close-up of the status bar with \"6 loose ends\" in red and a tooltip listing how long each workspace has been idle."
+      "alt": "Close-up of the status bar with \"6 loose ends\" in red and a tooltip listing how long the oldest five have been idle."
     },
     {
       "path": "media/3-languages.png",

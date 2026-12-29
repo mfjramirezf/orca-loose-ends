@@ -31,18 +31,19 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   // Temas botados: se revisan siempre, aunque el panel no se abra, porque el aviso va en la barra.
   let stale: Stale[] = []
   let postedStale = ''
-  const showStale = async (spaces: Stale[]): Promise<Stale[]> => {
+  const showStale = async (spaces: Stale[], partial: boolean): Promise<Stale[]> => {
     stale = spaces
     const signature = JSON.stringify(spaces)
     if (signature !== postedStale) orca.panels.post('stale.changed', { spaces })
     postedStale = signature
-    await orca.host.call('statusBar.update', { id: 'loose-ends', ...staleLook(spaces, Date.now(), locale) })
+    await orca.host.call('statusBar.update', { id: 'loose-ends', ...staleLook(spaces, Date.now(), locale, partial) })
     return spaces
   }
   const refreshStale = async (): Promise<Stale[]> => {
     try {
-      const { workspaces } = await orca.host.call('workspace.list', { includeStatus: true })
-      return await showStale(staleSpaces(workspaces, Date.now(), readDismissed()))
+      const { workspaces, truncated, statusTruncated } = await orca.host.call('workspace.list', { includeStatus: true })
+      const spaces = staleSpaces(workspaces, Date.now(), readDismissed(orca.log))
+      return await showStale(spaces, truncated || statusTruncated === true)
     } catch (error) {
       postedStale = '' // el panel muestra el error: la próxima lista buena se avisa aunque sea igual
       throw error
@@ -53,14 +54,18 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     if (input.locale !== locale) {
       locale = input.locale
       say = messagesFor(locale)
-      saveLocale(locale)
+      try {
+        saveLocale(locale)
+      } catch (error) {
+        orca.log(`Could not remember the language: ${String(error)}`) // rige igual hasta reiniciar
+      }
     }
     return { spaces: await enqueue(refreshStale) }
   })
   orca.panels.handle('stale.dismiss', ({ id }) =>
     enqueue(async () => {
       const target = stale.find((space) => space.id === id)
-      if (target) writeDismissed({ ...readDismissed(), [id]: target.idleSince })
+      if (target) writeDismissed({ ...readDismissed(orca.log), [id]: target.idleSince })
       return { spaces: await refreshStale() }
     })
   )
@@ -78,8 +83,11 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   await enqueue(refreshStale).catch(logStaleFailure)
 }
 
-/** El botón de temas botados: oculto si no hay ninguno; rojo si alguno pasó los cinco días. */
-export function staleLook(spaces: readonly Stale[], now: number, locale: string) {
+/**
+ * El botón de temas botados: oculto si no hay ninguno; rojo si alguno pasó los cinco días. `partial`: Orca
+ * recortó la lista, así que puede haber más.
+ */
+export function staleLook(spaces: readonly Stale[], now: number, locale: string, partial = false) {
   const say = messagesFor(locale)
   if (spaces.length === 0) return { visible: false }
   const urgent = spaces.some(({ tone }) => tone === 'danger')
@@ -87,7 +95,7 @@ export function staleLook(spaces: readonly Stale[], now: number, locale: string)
   if (spaces.length > 5) lines.push(fill(say.more, { count: String(spaces.length - 5) }))
   return {
     visible: true,
-    text: spaces.length === 1 ? say.one : fill(say.many, { count: String(spaces.length) }),
+    text: spaces.length === 1 && !partial ? say.one : fill(say.many, { count: `${spaces.length}${partial ? '+' : ''}` }),
     icon: urgent ? ('error' as const) : ('warning' as const),
     tone: urgent ? ('danger' as const) : ('warning' as const),
     tooltip: clip(`${say.idle}\n${lines.join('\n')}\n${say.openOldest}`)

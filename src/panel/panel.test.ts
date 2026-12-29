@@ -38,6 +38,19 @@ test('lista los temas sin cerrar: un clic los abre y la X deja de avisar', async
   view.unmount()
 })
 
+test('al descartar con el teclado, el foco pasa a la fila siguiente', async () => {
+  const rows = ['a', 'b', 'c'].map((id) => ({ ...stale, id, name: id }))
+  const view = await mountPanel(start, {
+    'stale.list': () => ({ spaces: rows }),
+    'stale.dismiss': ({ id }: { id: string }) => ({ spaces: rows.filter((row) => row.id !== id) })
+  })
+  view.all('.dismiss')[1].focus()
+  view.all('.dismiss')[1].click()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.equal((document.activeElement as HTMLElement).dataset.key, 'dismiss:c')
+  view.unmount()
+})
+
 test('si la lista no se puede leer, el panel lo dice', async () => {
   const view = await mountPanel(start, {
     'stale.list': () => {

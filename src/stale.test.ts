@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, assert, beforeEach, mockHost, mountWorker, test } from 'orca/testing'
@@ -65,9 +65,30 @@ test('la carpeta principal se reconoce porque su .git es una carpeta', () => {
   assert.equal(isMainCheckout(join(folder, 'no-existe')), false)
 })
 
-test('un archivo de descartes dañado se reporta, no se ignora', () => {
-  writeFileSync(join(folder, 'dismissed.json'), '[1]')
-  assert.throws(() => readDismissed())
+test('un archivo de descartes dañado se aparta y se reporta, y los avisos siguen', () => {
+  for (const damaged of ['[1]', '{']) {
+    writeFileSync(join(folder, 'dismissed.json'), damaged)
+    const problems: string[] = []
+    assert.deepEqual(readDismissed((problem) => problems.push(problem)), {})
+    assert.equal(problems.length, 1)
+    assert.equal(readFileSync(join(folder, 'dismissed.json.damaged'), 'utf8'), damaged)
+    assert.deepEqual(readDismissed(() => assert.fail('ya se apartó')), {})
+  }
+})
+
+test('si Orca entrega la lista incompleta, la barra lo dice; y si el idioma no se puede guardar, el panel igual abre', async () => {
+  const forgotten = { ...space('viejo', null), status: { state: 'inactive' as const, unread: false, terminalCount: 0, lastActivityAt: Date.now() - 9 * DAY } }
+  rmSync(join(folder, 'locale'))
+  mkdirSync(join(folder, 'locale', 'ocupado'), { recursive: true })
+  const host = mockHost({ results: { 'workspace.list': { workspaces: [forgotten], truncated: true } } })
+  const worker = await mountWorker(main, { host })
+  try {
+    const { spaces } = await worker.request('stale.list', { locale: 'pt' })
+    assert.equal(spaces.length, 1)
+    assert.equal((host.callsOf('statusBar.update').at(-1) as { text: string }).text, '1+ pontas soltas')
+  } finally {
+    await worker.deactivate()
+  }
 })
 
 test('la barra cuenta los temas botados, abre el más antiguo y deja de avisar por los descartados', async () => {
