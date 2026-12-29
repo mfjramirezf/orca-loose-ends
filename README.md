@@ -45,8 +45,18 @@ de 10) y toma los colores del tema. Si Orca cambia su estilo, se ajusta a mano e
 
 ## Desarrollo
 
-`orca plugin test .` y `orca plugin validate .`. Tras un cambio, volver a instalar con
-`orca plugin install <carpeta>`.
+`orca plugin test .` y `orca plugin validate .`. Tras un cambio, commitear y volver a instalar
+desde una copia limpia, nunca desde esta carpeta:
+
+```sh
+rm -rf .orca/instalable && mkdir -p .orca/instalable
+git archive HEAD | tar -x -C .orca/instalable
+orca plugin install .orca/instalable
+```
+
+Orca revisa todos los archivos instalados antes de abrir el panel. Con `node_modules` adentro (1364
+archivos que solo usan las pruebas) esa revisión tardaba de 3 a 13 segundos, con el panel en negro;
+sin ella, unos 0,05.
 
 ## Desinstalar
 

@@ -1,1 +1,9 @@
 * -text
+
+# Lo que no se instala: Orca revisa cada archivo del plugin antes de abrir el panel.
+.gitattributes export-ignore
+.gitignore export-ignore
+package-lock.json export-ignore
+tsconfig.json export-ignore
+*.test.ts export-ignore
+mount.ts export-ignore
