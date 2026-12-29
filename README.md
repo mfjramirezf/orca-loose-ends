@@ -5,7 +5,7 @@ why you opened them.
 
 [Español](README.es.md)
 
-> **Beta.** It works and is used daily, but it is young. [Report anything odd](https://github.com/mfjramirezf/orca-loose-ends/issues).
+> **Beta.** It works and is used daily, but it is young. [Report a problem](https://github.com/mfjramirezf/orca-loose-ends/issues/new?template=problem.yml).
 
 ![The Loose ends panel](media/cover.png)
 

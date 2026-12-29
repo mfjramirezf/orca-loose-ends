@@ -225,3 +225,11 @@ test('cada idioma conserva los datos que lleva cada texto', () => {
     }
   }
 })
+
+test('el formulario para reportar un problema propone la versión actual', () => {
+  const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
+  const { version } = JSON.parse(read('orca-plugin.json'))
+  const form = read('.github/ISSUE_TEMPLATE/problem.yml')
+  assert.ok(form.includes(`The latest is ${version}.`))
+  assert.match(form, new RegExp(`options:\\s+- ${version.replaceAll('.', '\\.')} \\(latest\\)`))
+})
