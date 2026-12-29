@@ -1,32 +1,12 @@
-import { randomUUID } from 'node:crypto'
 import type { OrcaWorkerApi } from 'orca/worker'
-import { connect, shownFolder, updateConnection } from './claude'
+import { clip, savedLocale, saveLocale } from './data'
 import { messagesFor } from './messages'
 import { fill } from './panel/locale.ts'
 import type { Stale } from './protocol'
 import { idleDays, readDismissed, staleSpaces, writeDismissed } from './stale'
-import {
-  clip,
-  describe,
-  hint,
-  label,
-  look,
-  nextLevel,
-  savedLocale,
-  saveLocale,
-  stateOwner,
-  toState,
-  writeState,
-  type RecapState
-} from './state'
 
-let current: RecapState = { enabled: false, level: 'normal' }
-let closed = false
-let instance = ''
 let staleWatcher: ReturnType<typeof setInterval> | undefined
 
-/** Plazo para que el segundo clic cuente como doble clic. */
-export const DOUBLE_CLICK_MS = 450
 /** Cada cuánto se revisan los temas botados; se mide en días, así que basta con pocas veces. */
 export const STALE_POLL_MS = 10 * 60_000
 
@@ -41,93 +21,10 @@ function inOrder() {
 }
 
 export default async function activate(orca: OrcaWorkerApi): Promise<void> {
-  closed = false
-  instance = randomUUID()
   let locale = savedLocale()
   let say = messagesFor(locale)
-  // Clics y cambios de ajustes pasan de a uno: dos clics seguidos no leen el mismo valor viejo.
+  // Las lecturas pasan de a una: una respuesta vieja no revive un tema recién descartado.
   const enqueue = inOrder()
-  // Las lecturas de temas también: una respuesta vieja no revive un tema recién descartado.
-  const enqueueStale = inOrder()
-
-  const readState = async (): Promise<RecapState> => toState(await orca.settings.get())
-
-  const publish = async (state: RecapState): Promise<void> => {
-    if (closed) return // `deactivate` ya dejó el recap apagado
-    writeState(state, instance)
-    current = state
-    await orca.host.call('statusBar.update', {
-      id: 'recap',
-      text: label(state),
-      ...look(state),
-      tooltip: hint(state, say)
-    })
-  }
-
-  /** Encender pone la pieza de Claude, si falta. Devuelve por qué no se pudo; null si está. */
-  const prepare = async (state: RecapState): Promise<string | null> => {
-    const failure = state.enabled ? await connect() : null
-    if (failure === null) return null
-    return failure === 'node-missing' ? say.nodeMissing : fill(say.folderTaken, { path: shownFolder() })
-  }
-  /** Lo que dicen los ajustes; si no se puede cumplir, el recap queda apagado también ahí. */
-  const applySettings = async (): Promise<void> => {
-    const state = await readState()
-    const failure = await prepare(state)
-    if (failure === null) return publish(state)
-    orca.log(failure)
-    await publish({ ...state, enabled: false })
-    await orca.settings.set('enabled', false)
-  }
-
-  const toggle = () =>
-    enqueue(async () => {
-      const before = await readState()
-      const state = { ...before, enabled: !before.enabled }
-      const failure = await prepare(state)
-      if (failure !== null) return failure
-      // Primero el archivo: si no se puede escribir, el ajuste queda como estaba.
-      await publish(state)
-      await orca.settings.set('enabled', state.enabled)
-      return state.enabled ? `${describe(state, say)}. ${say.reopen}` : describe(state, say)
-    })
-
-  const cycleLevel = () =>
-    enqueue(async () => {
-      const before = await readState()
-      const state = { ...before, level: nextLevel(before.level) }
-      await publish(state)
-      await orca.settings.set('level', state.level)
-      return describe(state, say)
-    })
-
-  orca.commands.register('toggle', toggle)
-  orca.commands.register('cycle-level', cycleLevel)
-
-  // El botón de la barra: un clic cambia el nivel y dos seguidos encienden o apagan. El primer
-  // clic espera un instante por si llega el segundo; por eso el nivel cambia con ese retraso.
-  let pendingClick: ReturnType<typeof setTimeout> | undefined
-  orca.commands.register('press', () => {
-    if (pendingClick === undefined) {
-      pendingClick = setTimeout(() => {
-        pendingClick = undefined
-        cycleLevel().catch((error: unknown) =>
-          orca.log(`Could not change the level: ${String(error)}`)
-        )
-      }, DOUBLE_CLICK_MS)
-      return
-    }
-    clearTimeout(pendingClick)
-    pendingClick = undefined
-    return toggle()
-  })
-
-  // Cambios hechos desde los ajustes de Orca.
-  orca.settings.onDidChange(() => {
-    enqueue(applySettings).catch((error: unknown) =>
-      orca.log(`Could not apply the setting: ${String(error)}`)
-    )
-  })
 
   orca.panels.handle('space.open', ({ id }) => orca.host.call('workspace.open', { workspaceId: id }))
 
@@ -157,12 +54,11 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       locale = input.locale
       say = messagesFor(locale)
       saveLocale(locale)
-      await enqueue(async () => publish(current))
     }
-    return { spaces: await enqueueStale(refreshStale) }
+    return { spaces: await enqueue(refreshStale) }
   })
   orca.panels.handle('stale.dismiss', ({ id }) =>
-    enqueueStale(async () => {
+    enqueue(async () => {
       const target = stale.find((space) => space.id === id)
       if (target) writeDismissed({ ...readDismissed(), [id]: target.idleSince })
       return { spaces: await refreshStale() }
@@ -175,18 +71,11 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     await orca.host.call('workspace.open', { workspaceId: oldest.id })
     return fill(say.opened, { name: oldest.name })
   })
-  if (!closed) {
-    clearInterval(staleWatcher) // de una activación anterior sin `deactivate`
-    staleWatcher = setInterval(() => enqueueStale(refreshStale).catch(logStaleFailure), STALE_POLL_MS)
-    staleWatcher.unref()
-  }
+  clearInterval(staleWatcher) // de una activación anterior sin `deactivate`
+  staleWatcher = setInterval(() => enqueue(refreshStale).catch(logStaleFailure), STALE_POLL_MS)
+  staleWatcher.unref()
 
-  // Un problema con el recap no deja sin avisos de temas sin cerrar.
-  await enqueue(async () => {
-    updateConnection()
-    await applySettings()
-  }).catch((error: unknown) => orca.log(`Could not start the recap: ${String(error)}`))
-  await enqueueStale(refreshStale).catch(logStaleFailure)
+  await enqueue(refreshStale).catch(logStaleFailure)
 }
 
 /** El botón de temas botados: oculto si no hay ninguno; rojo si alguno pasó los cinco días. */
@@ -205,13 +94,7 @@ export function staleLook(spaces: readonly Stale[], now: number, locale: string)
   }
 }
 
-/** Sin plugin no hay interruptor a la vista, así que el recap también se apaga. */
 export function deactivate(): void {
-  closed = true
   clearInterval(staleWatcher)
   staleWatcher = undefined
-  // Si otra copia ya escribió el archivo (la versión nueva, al actualizar), el estado es suyo.
-  const owner = stateOwner()
-  if (owner !== null && owner !== instance) return
-  writeState({ ...current, enabled: false }, instance)
 }

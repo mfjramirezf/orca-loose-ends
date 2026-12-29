@@ -2,9 +2,8 @@
 import { readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { HostResult } from 'orca/host'
-import { writeWhole } from './claude'
 import type { Stale } from './protocol'
-import { dataPath } from './state'
+import { dataPath, writeWhole } from './data'
 
 type Workspace = HostResult<'workspace.list'>['workspaces'][number]
 

@@ -2,22 +2,23 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, assert, beforeEach, mockHost, mountWorker, test } from 'orca/testing'
+import { TOOLTIP_LIMIT } from './data'
+import { LANGUAGES } from './messages'
 import { isMainCheckout, readDismissed, staleSpaces } from './stale'
 import * as main from './worker'
+import { staleLook } from './worker'
 
 const DAY = 24 * 60 * 60 * 1000
 const NOW = Date.parse('2026-12-17T12:00:00Z')
 let folder = ''
 
 beforeEach(() => {
-  folder = mkdtempSync(join(tmpdir(), 'recap-chat-botados-'))
+  folder = mkdtempSync(join(tmpdir(), 'loose-ends-'))
   process.env.LOOSE_ENDS_DIR = folder
-  process.env.ORCA_PLUGIN_CLAUDE_SKILLS = join(folder, 'skills')
   writeFileSync(join(folder, 'locale'), 'es')
 })
 afterEach(() => {
   delete process.env.LOOSE_ENDS_DIR
-  delete process.env.ORCA_PLUGIN_CLAUDE_SKILLS
   rmSync(folder, { recursive: true })
 })
 
@@ -77,7 +78,6 @@ test('la barra cuenta los temas botados, abre el más antiguo y deja de avisar p
     { ...at(8), id: 'olvidado', name: 'olvidado', path: join(folder, 'olvidado') }
   ]
   const host = mockHost({
-    settings: { enabled: true, level: 'normal' },
     results: { 'workspace.list': { workspaces, truncated: false }, 'workspace.open': { opened: true } }
   })
   const worker = await mountWorker(main, { host })
@@ -107,7 +107,6 @@ test('tras un fallo de lectura, la siguiente lista buena se avisa aunque nada ha
   let broken = false
   const worker = await mountWorker(main, {
     host: mockHost({
-      settings: { enabled: false, level: 'normal' },
       results: {
         'workspace.list': () => {
           if (broken) throw new Error('no disponible')
@@ -139,7 +138,6 @@ test('dos descartes seguidos no reviven el primero aunque Orca responda en desor
   let delay = 0
   const worker = await mountWorker(main, {
     host: mockHost({
-      settings: { enabled: false, level: 'normal' },
       results: {
         'workspace.list': async () => {
           const wait = delay
@@ -161,5 +159,45 @@ test('dos descartes seguidos no reviven el primero aunque Orca responda en desor
     assert.deepEqual(answers, [['b'], []])
   } finally {
     await worker.deactivate()
+  }
+})
+
+test('la barra cambia al idioma con que se abre el panel, y lo recuerda', async () => {
+  const forgotten = { ...space('viejo', null), status: { state: 'inactive' as const, unread: false, terminalCount: 0, lastActivityAt: Date.now() - 9 * DAY } }
+  const mount = () => {
+    const host = mockHost({
+      results: { 'workspace.list': { workspaces: [forgotten], truncated: false } }
+    })
+    return { host, worker: mountWorker(main, { host }) }
+  }
+  const bar = (host: ReturnType<typeof mockHost>) =>
+    (host.callsOf('statusBar.update').filter((call) => (call as { id: string }).id === 'loose-ends').at(-1) as { tooltip: string }).tooltip
+  const first = mount()
+  const opened = await first.worker
+  await opened.request('stale.list', { locale: 'de' })
+  assert.match(bar(first.host), /^Keine Aktivität/)
+  await opened.deactivate()
+  const second = mount()
+  await (await second.worker).deactivate()
+  assert.match(bar(second.host), /^Keine Aktivität/)
+})
+
+test('los avisos de la barra caben en el límite de Orca en todos los idiomas', () => {
+  const now = Date.now()
+  const spaces = Array.from({ length: 105 }, (_, index) => ({
+    id: String(index), name: 'un nombre de espacio larguísimo '.repeat(3), project: null, idleSince: now - 400 * 86_400_000, tone: 'danger' as const
+  }))
+  for (const language of Object.keys(LANGUAGES)) {
+    const text = staleLook(spaces, now, language).tooltip ?? ''
+    assert.ok(text.length <= TOOLTIP_LIMIT && !text.endsWith('…'), `${language}: ${text.length}`)
+  }
+})
+
+test('cada idioma conserva los datos que lleva cada texto', () => {
+  const holes = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort().join()
+  for (const [language, messages] of Object.entries(LANGUAGES)) {
+    for (const [key, text] of Object.entries(messages)) {
+      assert.equal(holes(text), holes(LANGUAGES.en[key as keyof typeof messages]), `${language}.${key}`)
+    }
   }
 })

@@ -1,14 +1,21 @@
 # Changelog
 
-Versions before 0.12.0 were personal builds, renumbered here from their original 1.x and 2.x. Dates and changes are
-the real ones. They needed a hand-installed hook, so only 0.12.0 and later are published.
+Loose Ends and [Recap](https://github.com/mfjramirezf/orca-recap) were a single plugin until 0.12.0, so they share the
+history up to there.
 
-## 0.12.0 — 2026-12-29
+Versions before 0.13.0 were personal builds, renumbered here from their original 1.x and 2.x. Dates and changes are the
+real ones. Only 0.13.0 and later are published.
+
+## 0.13.0 — 2026-12-29
 
 First public version (beta).
 
-- Works on its own: turning the recap on adds what Claude needs, and uninstalling removes it.
-- Panel and status bar in the 11 languages of Orca.
+- The recap is now a plugin of its own. Loose Ends no longer needs a connection to Claude or Node.js.
+
+## 0.12.0 — 2026-12-29
+
+- Works on its own, without a hand-installed hook.
+- Texts in the 11 languages of Orca.
 - Long workspace names no longer keep the status bar from updating.
 
 ## 0.11.0 to 0.11.3 — 2026-12-22 to 29
