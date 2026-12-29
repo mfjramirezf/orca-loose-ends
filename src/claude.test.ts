@@ -57,6 +57,17 @@ test('si no se puede poner, el recap queda apagado y dice por qué', async () =>
   }
 })
 
+test('un problema al guardar el recap no deja sin avisos', async () => {
+  writeFileSync(join(folder, 'datos'), 'no es una carpeta')
+  const host = mockHost({
+    settings: { enabled: false, level: 'normal' },
+    results: { 'workspace.list': { workspaces: [], truncated: false } }
+  })
+  const worker = await mountWorker(main, { host })
+  assert.ok(host.callsOf('workspace.list').length > 0)
+  await worker.deactivate().catch(() => undefined) // apagar también escribe ahí
+})
+
 test('si el plugin se desinstaló sin aviso, la pieza calla y se borra sola', async () => {
   const worker = await mountWorker(main, { host: mockHost({ settings: { enabled: true, level: 'normal' } }) })
   const path = join(folder, 'datos', 'recap.json')

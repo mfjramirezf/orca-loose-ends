@@ -181,8 +181,11 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     staleWatcher.unref()
   }
 
-  updateConnection()
-  await enqueue(applySettings)
+  // Un problema con el recap no deja sin avisos de temas sin cerrar.
+  await enqueue(async () => {
+    updateConnection()
+    await applySettings()
+  }).catch((error: unknown) => orca.log(`Could not start the recap: ${String(error)}`))
   await enqueueStale(refreshStale).catch(logStaleFailure)
 }
 

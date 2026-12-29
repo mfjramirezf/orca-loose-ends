@@ -19,7 +19,11 @@ export const ALERT_AFTER_MS = 5 * DAY_MS
  * La principal es el proyecto mismo y no se cierra, así que nunca cuenta como tema botado.
  */
 export function isMainCheckout(path: string): boolean {
-  return statSync(join(path, '.git'), { throwIfNoEntry: false })?.isDirectory() === true
+  try {
+    return statSync(join(path, '.git'), { throwIfNoEntry: false })?.isDirectory() === true
+  } catch {
+    return false // sin permiso o sin disco: un solo espacio no deja sin lista a los demás
+  }
 }
 
 /** Cada bot de Orca tiene un espacio en `~/.orca/bots`; un bot no es un tema que se cierre. */

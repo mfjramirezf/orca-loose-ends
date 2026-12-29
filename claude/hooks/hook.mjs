@@ -2,10 +2,9 @@
 // La copia que corre está en la carpeta de skills de Claude; la pone y la quita el plugin de Orca, que
 // también escribe el interruptor y el nivel en el archivo de estado.
 // La terminal queda fuera: ahí Claude Code ya muestra su propio recap.
-import { existsSync, readFileSync, rmdirSync, rmSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync, rmdirSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 
 // Topes por debajo del recap oficial de Claude Code, que se corta en 400 caracteres.
 const LEVELS = {
@@ -34,7 +33,10 @@ function readState() {
 
 /** Si el plugin se desinstaló, esta copia se borra sola: Orca no avisa al desinstalar. */
 function removeItself() {
-  const folder = dirname(dirname(fileURLToPath(import.meta.url)))
+  // La ruta con que Claude lo llamó: `import.meta.url` ya viene con los enlaces resueltos.
+  const folder = dirname(dirname(process.argv[1]))
+  // Con un enlace de por medio, borrar aquí borraría en otra parte.
+  if (['.', '.claude-plugin', 'hooks'].some((part) => lstatSync(join(folder, part)).isSymbolicLink())) return
   for (const file of ['.claude-plugin/plugin.json', 'hooks/hooks.json', 'hooks/hook.mjs']) {
     rmSync(join(folder, file), { force: true })
   }
@@ -63,7 +65,10 @@ function main() {
   if (process.env.CLAUDE_CODE_ENTRYPOINT !== 'orca') return
   const state = readState()
   if (state === null) return
-  if (typeof state.home === 'string' && !existsSync(state.home)) return removeItself()
+  if (!existsSync(state.home)) {
+    if (existsSync(dirname(state.home))) removeItself() // si falta también la de arriba, el disco no está a mano
+    return
+  }
   if (!state.enabled) return
   process.stdout.write(
     JSON.stringify({

@@ -33,11 +33,11 @@ un clic cambia el nivel (`Rec.p` breve, `Recap` normal, `Recaap` detallado). El 
 - **Recap**: los plugins de Orca no pueden hablarle a Claude, así que al encenderlo se agrega un pequeño plugin de
   Claude Code en `~/.claude/skills/orca-loose-ends`. No toca tus ajustes de Claude. El recap agrega unas líneas a las
   respuestas, y esas gastan tokens.
-- **Datos**: tus elecciones quedan en `~/.loose-ends`. No se envía nada a ninguna parte.
+- **Datos**: tus elecciones quedan en `~/.loose-ends`. El plugin no envía nada a ninguna parte.
 - **Accesos**: `workspace:read` para saber la última actividad, `settings:own` para guardar tus elecciones y
   `workspace:write` para abrir un espacio. Orca entrega ese último junto con renombrar y ocultar; el plugin solo abre.
 
 ## Quitar
 
-Desinstálalo desde Orca. Si habías encendido el recap, su plugin de Claude Code lo nota en tu siguiente mensaje y se
-borra solo.
+Desinstálalo desde Orca. Si habías encendido el recap, su plugin de Claude Code lo nota en tu siguiente mensaje
+en un chat de Orca y se borra solo.

@@ -9,6 +9,14 @@
   "repository": "https://github.com/mfjramirezf/orca-loose-ends",
   "homepage": "https://github.com/mfjramirezf/orca-loose-ends#readme",
   "license": "MIT AND OFL-1.1",
+  "cover": { "path": "media/cover.png", "alt": "A chat with the Loose ends panel listing six inactive workspaces and a red \"6 loose ends\" item in the status bar." },
+  "screenshots": [
+    { "path": "media/1-panel.png", "alt": "The Loose ends panel with red and yellow workspaces, one row hovered to show its dismiss button." },
+    { "path": "media/2-status-bar.png", "alt": "Close-up of the status bar with \"6 loose ends\" in red and a tooltip listing how long each workspace has been idle." },
+    { "path": "media/3-recap.png", "alt": "Three chat replies ending in a recap at short, normal and detailed levels, each with its status bar button." },
+    { "path": "media/4-languages.png", "alt": "The Loose ends panel, tooltip and status item in Spanish, Chinese, Japanese and German." },
+    { "path": "media/5-empty.png", "alt": "The empty Loose ends panel reading \"No loose ends\", with only the Recap button in the status bar." }
+  ],
   "engines": { "orca": ">=1.4.248" },
   "execution": "trusted-worker",
   "pluginApi": 1,

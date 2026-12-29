@@ -32,14 +32,14 @@ later and works with Claude chats on this computer (not over SSH or in WSL).
 - **Recap**: Orca plugins cannot talk to Claude, so turning it on adds a small Claude Code plugin in
   `~/.claude/skills/orca-loose-ends`. Your Claude settings are not touched. The recap adds a few lines to Claude's
   replies, and those use tokens.
-- **Data**: your choices live in `~/.loose-ends`. Nothing is sent anywhere.
+- **Data**: your choices live in `~/.loose-ends`. The plugin sends nothing anywhere.
 - **Access**: `workspace:read` to know the last activity, `settings:own` to keep your choices and `workspace:write` to
   open a workspace. Orca grants that last one together with renaming and hiding; the plugin only opens.
 
 ## Remove
 
-Uninstall it from Orca. If you had turned the recap on, its Claude Code plugin notices on your next message and
-deletes itself.
+Uninstall it from Orca. If you had turned the recap on, its Claude Code plugin notices on your next message
+in an Orca chat and deletes itself.
 
 ## Development
 

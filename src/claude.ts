@@ -3,7 +3,8 @@
 // aquí se copia la carpeta `claude/` a una propia. No se toca ningún archivo del usuario, y quitarla es
 // borrar lo que se copió.
 import { execFile } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -44,9 +45,9 @@ function readOrNull(path: string): string | null {
 
 /** Temporal + rename: quien lee nunca alcanza un archivo a medio escribir. */
 export function writeWhole(path: string, text: string): void {
-  const temporary = `${path}.${process.pid}.tmp`
+  const temporary = `${path}.${randomUUID()}.tmp`
   mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(temporary, text)
+  writeFileSync(temporary, text, { flag: 'wx' })
   try {
     renameSync(temporary, path)
   } catch (error) {
@@ -55,7 +56,15 @@ export function writeWhole(path: string, text: string): void {
   }
 }
 
+/** Un enlace llevaría a escribir o borrar en otra parte: esa carpeta no se toca. */
+function hasLinks(): boolean {
+  return ['.', '.claude-plugin', 'hooks'].some(
+    (folder) => lstatSync(join(claudeFolder(), folder), { throwIfNoEntry: false })?.isSymbolicLink() === true
+  )
+}
+
 export function connected(): boolean {
+  if (hasLinks()) return false
   const text = readOrNull(join(claudeFolder(), FILES[0]))
   if (text === null) return false
   try {
@@ -91,8 +100,8 @@ async function nodeRuns(): Promise<boolean> {
 
 export async function connect(): Promise<ConnectFailure | null> {
   if (!connected()) {
-    if (existsSync(claudeFolder())) return 'folder-taken'
     if (!(await nodeRuns())) return 'node-missing'
+    if (existsSync(claudeFolder()) || hasLinks()) return 'folder-taken'
   }
   copyFiles()
   return null
