@@ -1,9 +1,10 @@
 // Espacios de trabajo que siguen abiertos sin que nadie los toque: temas que quedaron botados.
-import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
 import type { HostResult } from 'orca/host'
+import { writeWhole } from './claude'
 import type { Stale } from './protocol'
-import { statePath } from './state'
+import { dataPath } from './state'
 
 type Workspace = HostResult<'workspace.list'>['workspaces'][number]
 
@@ -46,16 +47,14 @@ export function staleSpaces(
     .sort((a, b) => a.idleSince - b.idleSince)
 }
 
-/** Días completos sin actividad, en palabras. */
-export function idleDays(idleSince: number, now: number): string {
+/** Días completos sin actividad, en palabras del idioma pedido. */
+export function idleDays(idleSince: number, now: number, locale: string): string {
   const days = Math.floor((now - idleSince) / DAY_MS)
-  return days === 1 ? '1 día' : `${days} días`
+  return new Intl.NumberFormat(locale, { style: 'unit', unit: 'day', unitDisplay: 'long' }).format(days)
 }
 
-/** Los descartes viven junto al archivo de estado del recap: espacio → actividad al descartarlo. */
-function dismissedPath(): string {
-  return join(dirname(statePath()), 'recap-chat-descartados.json')
-}
+/** Los descartes: espacio → actividad al descartarlo. */
+const dismissedPath = () => dataPath('dismissed.json')
 
 export function readDismissed(): Record<string, number> {
   let text: string
@@ -73,16 +72,6 @@ export function readDismissed(): Record<string, number> {
   )
 }
 
-/** Temporal + rename, igual que el archivo de estado. */
 export function writeDismissed(dismissed: Record<string, number>): void {
-  const path = dismissedPath()
-  const temporary = `${path}.${process.pid}.tmp`
-  mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(temporary, `${JSON.stringify(dismissed)}\n`)
-  try {
-    renameSync(temporary, path)
-  } catch (error) {
-    rmSync(temporary, { force: true })
-    throw error
-  }
+  writeWhole(dismissedPath(), `${JSON.stringify(dismissed)}\n`)
 }

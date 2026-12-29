@@ -1,8 +1,24 @@
 import { randomUUID } from 'node:crypto'
 import type { OrcaWorkerApi } from 'orca/worker'
+import { connect, shownFolder, updateConnection } from './claude'
+import { messagesFor } from './messages'
+import { fill } from './panel/locale.ts'
 import type { Stale } from './protocol'
 import { idleDays, readDismissed, staleSpaces, writeDismissed } from './stale'
-import { describe, label, look, nextLevel, stateOwner, toState, writeState, type RecapState } from './state'
+import {
+  clip,
+  describe,
+  hint,
+  label,
+  look,
+  nextLevel,
+  savedLocale,
+  saveLocale,
+  stateOwner,
+  toState,
+  writeState,
+  type RecapState
+} from './state'
 
 let current: RecapState = { enabled: false, level: 'normal' }
 let closed = false
@@ -27,6 +43,8 @@ function inOrder() {
 export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   closed = false
   instance = randomUUID()
+  let locale = savedLocale()
+  let say = messagesFor(locale)
   // Clics y cambios de ajustes pasan de a uno: dos clics seguidos no leen el mismo valor viejo.
   const enqueue = inOrder()
   // Las lecturas de temas también: una respuesta vieja no revive un tema recién descartado.
@@ -42,18 +60,36 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       id: 'recap',
       text: label(state),
       ...look(state),
-      tooltip: `${describe(state)}. Clic: cambiar nivel. Doble clic: ${state.enabled ? 'apagar' : 'encender'}.`
+      tooltip: hint(state, say)
     })
+  }
+
+  /** Encender pone la pieza de Claude, si falta. Devuelve por qué no se pudo; null si está. */
+  const prepare = async (state: RecapState): Promise<string | null> => {
+    const failure = state.enabled ? await connect() : null
+    if (failure === null) return null
+    return failure === 'node-missing' ? say.nodeMissing : fill(say.folderTaken, { path: shownFolder() })
+  }
+  /** Lo que dicen los ajustes; si no se puede cumplir, el recap queda apagado también ahí. */
+  const applySettings = async (): Promise<void> => {
+    const state = await readState()
+    const failure = await prepare(state)
+    if (failure === null) return publish(state)
+    orca.log(failure)
+    await publish({ ...state, enabled: false })
+    await orca.settings.set('enabled', false)
   }
 
   const toggle = () =>
     enqueue(async () => {
       const before = await readState()
       const state = { ...before, enabled: !before.enabled }
+      const failure = await prepare(state)
+      if (failure !== null) return failure
       // Primero el archivo: si no se puede escribir, el ajuste queda como estaba.
       await publish(state)
       await orca.settings.set('enabled', state.enabled)
-      return describe(state)
+      return state.enabled ? `${describe(state, say)}. ${say.reopen}` : describe(state, say)
     })
 
   const cycleLevel = () =>
@@ -62,7 +98,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       const state = { ...before, level: nextLevel(before.level) }
       await publish(state)
       await orca.settings.set('level', state.level)
-      return describe(state)
+      return describe(state, say)
     })
 
   orca.commands.register('toggle', toggle)
@@ -76,7 +112,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       pendingClick = setTimeout(() => {
         pendingClick = undefined
         cycleLevel().catch((error: unknown) =>
-          orca.log(`No se pudo cambiar el nivel: ${String(error)}`)
+          orca.log(`Could not change the level: ${String(error)}`)
         )
       }, DOUBLE_CLICK_MS)
       return
@@ -88,8 +124,8 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
 
   // Cambios hechos desde los ajustes de Orca.
   orca.settings.onDidChange(() => {
-    enqueue(async () => publish(await readState())).catch((error: unknown) =>
-      orca.log(`No se pudo aplicar el ajuste: ${String(error)}`)
+    enqueue(applySettings).catch((error: unknown) =>
+      orca.log(`Could not apply the setting: ${String(error)}`)
     )
   })
 
@@ -103,7 +139,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     const signature = JSON.stringify(spaces)
     if (signature !== postedStale) orca.panels.post('stale.changed', { spaces })
     postedStale = signature
-    await orca.host.call('statusBar.update', { id: 'pendientes', ...staleLook(spaces, Date.now()) })
+    await orca.host.call('statusBar.update', { id: 'loose-ends', ...staleLook(spaces, Date.now(), locale) })
     return spaces
   }
   const refreshStale = async (): Promise<Stale[]> => {
@@ -115,8 +151,16 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       throw error
     }
   }
-  const logStaleFailure = (error: unknown) => orca.log(`No se pudieron revisar los temas botados: ${String(error)}`)
-  orca.panels.handle('stale.list', async () => ({ spaces: await enqueueStale(refreshStale) }))
+  const logStaleFailure = (error: unknown) => orca.log(`Could not check the loose ends: ${String(error)}`)
+  orca.panels.handle('stale.list', async (input) => {
+    if (input.locale !== locale) {
+      locale = input.locale
+      say = messagesFor(locale)
+      saveLocale(locale)
+      await enqueue(async () => publish(current))
+    }
+    return { spaces: await enqueueStale(refreshStale) }
+  })
   orca.panels.handle('stale.dismiss', ({ id }) =>
     enqueueStale(async () => {
       const target = stale.find((space) => space.id === id)
@@ -127,9 +171,9 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   // El botón de la barra lleva al tema más olvidado.
   orca.commands.register('open-oldest', async () => {
     const oldest = stale[0]
-    if (!oldest) return 'No hay temas botados'
+    if (!oldest) return say.emptyTitle
     await orca.host.call('workspace.open', { workspaceId: oldest.id })
-    return `Abierto ${oldest.name}`
+    return fill(say.opened, { name: oldest.name })
   })
   if (!closed) {
     clearInterval(staleWatcher) // de una activación anterior sin `deactivate`
@@ -137,22 +181,24 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     staleWatcher.unref()
   }
 
-  await enqueue(async () => publish(await readState()))
+  updateConnection()
+  await enqueue(applySettings)
   await enqueueStale(refreshStale).catch(logStaleFailure)
 }
 
 /** El botón de temas botados: oculto si no hay ninguno; rojo si alguno pasó los cinco días. */
-export function staleLook(spaces: readonly Stale[], now: number) {
+export function staleLook(spaces: readonly Stale[], now: number, locale: string) {
+  const say = messagesFor(locale)
   if (spaces.length === 0) return { visible: false }
   const urgent = spaces.some(({ tone }) => tone === 'danger')
-  const lines = spaces.slice(0, 5).map(({ name, idleSince }) => `${name}: ${idleDays(idleSince, now)}`)
-  if (spaces.length > 5) lines.push(`y ${spaces.length - 5} más`)
+  const lines = spaces.slice(0, 5).map(({ name, idleSince }) => `${clip(name, 26)}: ${idleDays(idleSince, now, locale)}`)
+  if (spaces.length > 5) lines.push(fill(say.more, { count: String(spaces.length - 5) }))
   return {
     visible: true,
-    text: spaces.length === 1 ? '1 sin cerrar' : `${spaces.length} sin cerrar`,
+    text: spaces.length === 1 ? say.one : fill(say.many, { count: String(spaces.length) }),
     icon: urgent ? ('error' as const) : ('warning' as const),
     tone: urgent ? ('danger' as const) : ('warning' as const),
-    tooltip: `Sin actividad:\n${lines.join('\n')}\nClic: abrir el más antiguo.`
+    tooltip: clip(`${say.idle}\n${lines.join('\n')}\n${say.openOldest}`)
   }
 }
 

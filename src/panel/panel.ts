@@ -3,13 +3,18 @@
 // tipos al cargarlo.
 import type { PluginBridgeApi } from 'orca/host'
 import type { Stale } from '../protocol'
-import { button, el, empty, icon, redraw, refreshTimes, timeSince } from './dom.ts'
+import { messagesFor } from '../messages.ts'
+import { button, el, empty, icon, redraw, refreshTimes, speak, timeSince } from './dom.ts'
+import { fill } from './locale.ts'
 
 export type Bridge = Pick<PluginBridgeApi, 'request' | 'on'>
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-export function start(bridge: Bridge): () => void {
+export function start(bridge: Bridge, locale: string): () => void {
+  const say = messagesFor(locale)
+  speak(locale)
+  document.querySelector('.skeleton')?.setAttribute('aria-label', say.loading)
   /** Del más olvidado al más reciente; null hasta la primera respuesta del worker. */
   let spaces: Stale[] | null = null
   /** Por qué no se pudo leer la lista; null si se leyó. */
@@ -52,36 +57,36 @@ export function start(bridge: Bridge): () => void {
     )
     row.title = space.name
     const close = button(`dismiss:${space.id}`, 'dismiss', () => void dismiss(space), icon('close'))
-    close.title = 'Dejar de avisar hasta que vuelva a tener actividad'
-    close.setAttribute('aria-label', `Dejar de avisar por ${space.name}`)
+    close.title = say.dismiss
+    close.setAttribute('aria-label', fill(say.dismissOne, { name: space.name }))
     return el('li', `space ${space.tone}`, row, close)
   }
 
   function draw(): void {
     if (failure) {
-      redraw(empty('warning', 'No se pudieron leer los temas sin cerrar', failure))
+      redraw(empty('warning', say.readFailed, failure))
       return
     }
     if (spaces === null) return // queda la silueta de index.html
-    const notice = actionFailure ? el('p', 'notice', `No se pudo completar la acción. ${actionFailure}`) : null
+    const notice = actionFailure ? el('p', 'notice', fill(say.actionFailed, { error: actionFailure })) : null
     notice?.setAttribute('role', 'alert')
     if (spaces.length === 0) {
       redraw(
         notice,
-        empty('check', 'Nada sin cerrar', 'Aquí aparecen los espacios que llevan un día o más sin actividad.')
+        empty('check', say.emptyTitle, say.emptyText)
       )
       return
     }
     redraw(
       notice,
-      el('header', '', el('h2', '', 'Sin actividad'), el('span', 'count', String(spaces.length))),
+      el('header', '', el('h2', '', say.inactive), el('span', 'count', String(spaces.length))),
       el('ul', 'spaces scroll', ...spaces.map(unfinished))
     )
   }
 
   const subscription = bridge.on('stale.changed', (payload) => show(payload.spaces))
   bridge
-    .request('stale.list')
+    .request('stale.list', { locale })
     .then((answer) => show(answer.spaces))
     .catch((error: unknown) => {
       failure = message(error)

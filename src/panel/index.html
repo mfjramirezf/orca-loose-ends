@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Sin cerrar</title>
+    <title>Loose ends</title>
     <link rel="stylesheet" href="base.css" />
     <link rel="stylesheet" href="panel.css" />
   </head>
   <body>
-    <main class="skeleton" role="status" aria-label="Cargando los temas sin cerrar">
+    <main class="skeleton" role="status" aria-label="Loading the loose ends">
       <header><span class="bar short"></span></header>
       <ul class="spaces">
         <li class="open">
@@ -34,7 +34,7 @@
     </main>
     <script type="module">
       import { start } from './panel.ts'
-      start(orca.plugin)
+      start(orca.plugin, orca.locale)
     </script>
   </body>
 </html>

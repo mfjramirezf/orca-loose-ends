@@ -11,10 +11,13 @@ let folder = ''
 
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'recap-chat-botados-'))
-  process.env.RECAP_CHAT_STATE = join(folder, 'state.json')
+  process.env.LOOSE_ENDS_DIR = folder
+  process.env.ORCA_PLUGIN_CLAUDE_SKILLS = join(folder, 'skills')
+  writeFileSync(join(folder, 'locale'), 'es')
 })
 afterEach(() => {
-  delete process.env.RECAP_CHAT_STATE
+  delete process.env.LOOSE_ENDS_DIR
+  delete process.env.ORCA_PLUGIN_CLAUDE_SKILLS
   rmSync(folder, { recursive: true })
 })
 
@@ -62,7 +65,7 @@ test('la carpeta principal se reconoce porque su .git es una carpeta', () => {
 })
 
 test('un archivo de descartes dañado se reporta, no se ignora', () => {
-  writeFileSync(join(folder, 'recap-chat-descartados.json'), '[1]')
+  writeFileSync(join(folder, 'dismissed.json'), '[1]')
   assert.throws(() => readDismissed())
 })
 
@@ -79,7 +82,7 @@ test('la barra cuenta los temas botados, abre el más antiguo y deja de avisar p
   })
   const worker = await mountWorker(main, { host })
   try {
-    const bar = () => host.callsOf('statusBar.update').filter((call) => (call as { id: string }).id === 'pendientes').at(-1) as Record<string, unknown>
+    const bar = () => host.callsOf('statusBar.update').filter((call) => (call as { id: string }).id === 'loose-ends').at(-1) as Record<string, unknown>
     assert.equal(bar().text, '2 sin cerrar')
     assert.equal(bar().tone, 'danger')
     assert.match(String(bar().tooltip), /olvidado: 8 días\nreciente: 2 días/)
@@ -114,12 +117,12 @@ test('tras un fallo de lectura, la siguiente lista buena se avisa aunque nada ha
     })
   })
   try {
-    await worker.request('stale.list')
+    await worker.request('stale.list', { locale: 'es' })
     broken = true
-    await assert.rejects(worker.request('stale.list'))
+    await assert.rejects(worker.request('stale.list', { locale: 'es' }))
     broken = false
     const before = worker.posts.length
-    await worker.request('stale.list')
+    await worker.request('stale.list', { locale: 'es' })
     assert.equal(worker.posts.length, before + 1)
   } finally {
     await worker.deactivate()

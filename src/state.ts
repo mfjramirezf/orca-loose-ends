@@ -1,15 +1,21 @@
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
+import { installedAt, shownFolder, writeWhole } from './claude'
+import type { messagesFor } from './messages'
+import { fill } from './panel/locale.ts'
 
-export const LEVELS = ['breve', 'normal', 'detallado'] as const
+type Messages = ReturnType<typeof messagesFor>
+
+export const LEVELS = ['short', 'normal', 'detailed'] as const
 export type Level = (typeof LEVELS)[number]
 export type RecapState = { enabled: boolean; level: Level }
 
-/** El archivo que lee el hook `~/.claude/hooks/recap-chat.mjs` en cada mensaje. */
-export function statePath(): string {
-  return process.env.RECAP_CHAT_STATE ?? join(homedir(), '.claude', 'recap-chat.json')
+/** Donde este plugin guarda lo suyo; el hook lee de ahí el estado del recap. */
+export function dataPath(file: string): string {
+  return join(process.env.LOOSE_ENDS_DIR ?? join(homedir(), '.loose-ends'), file)
 }
+const statePath = () => dataPath('recap.json')
 
 export function toState(settings: Record<string, unknown>): RecapState {
   const level = LEVELS.find((candidate) => candidate === settings.level) ?? 'normal'
@@ -21,7 +27,7 @@ export function nextLevel(level: Level): Level {
 }
 
 // La palabra cambia de largo con el nivel, para leerlo de un vistazo en la barra.
-const WORDS: Record<Level, string> = { breve: 'Rec.p', normal: 'Recap', detallado: 'Recaap' }
+const WORDS: Record<Level, string> = { short: 'Rec.p', normal: 'Recap', detailed: 'Recaap' }
 
 /** Texto del botón en la barra inferior. */
 export function label(state: RecapState): string {
@@ -29,28 +35,26 @@ export function label(state: RecapState): string {
 }
 
 /** Estado en palabras: el texto al pasar el mouse y lo que responden los comandos. */
-export function describe(state: RecapState): string {
-  return state.enabled
-    ? `Recap encendido, nivel ${state.level}`
-    : `Recap apagado (nivel ${state.level} al encenderlo)`
+export function describe(state: RecapState, say: Messages): string {
+  return fill(state.enabled ? say.recapOn : say.recapOff, { level: say[state.level] })
+}
+
+/** Orca rechaza la actualización entera si el texto al pasar el mouse se excede. */
+export const TOOLTIP_LIMIT = 256
+export const clip = (text: string, limit = TOOLTIP_LIMIT) => (text.length > limit ? `${text.slice(0, limit - 1)}…` : text)
+
+/** El texto del botón al pasar el mouse. Antes de encender dice qué se agrega a Claude y dónde. */
+export function hint(state: RecapState, say: Messages): string {
+  return clip(`${describe(state, say)}\n${fill(state.enabled ? say.clickOn : say.clickOff, { path: shownFolder() })}`)
 }
 
 /**
- * Temporal + rename: el hook nunca alcanza a leer un archivo a medio escribir. `owner` anota qué
- * copia del plugin lo escribió: al actualizarlo, la copia vieja se cierra después de que la nueva
- * ya escribió, y así sabe que el archivo ya no es suyo.
+ * `owner` anota qué copia del plugin escribió el archivo: al actualizarlo, la copia vieja se cierra
+ * después de que la nueva ya escribió, y así sabe que el archivo ya no es suyo. `home` le permite al
+ * hook notar que el plugin se desinstaló.
  */
 export function writeState(state: RecapState, owner: string): void {
-  const path = statePath()
-  const temporary = `${path}.${process.pid}.${owner}.tmp`
-  mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(temporary, `${JSON.stringify({ enabled: state.enabled, level: state.level, owner })}\n`)
-  try {
-    renameSync(temporary, path)
-  } catch (error) {
-    rmSync(temporary, { force: true })
-    throw error
-  }
+  writeWhole(statePath(), `${JSON.stringify({ enabled: state.enabled, level: state.level, owner, home: installedAt() })}\n`)
 }
 
 /** Qué copia del plugin escribió el archivo por última vez; null si no existe o no se puede leer. */
@@ -67,4 +71,16 @@ export function stateOwner(): string | null {
 // caracteres combinables se dibujan desalineados.
 export function look(state: RecapState): { icon: 'file-text' | 'pause'; tone: 'neutral' | 'warning' } {
   return state.enabled ? { icon: 'file-text', tone: 'neutral' } : { icon: 'pause', tone: 'warning' }
+}
+
+/** El idioma de la barra: el último con que se abrió el panel, porque Orca solo se lo dice a él. */
+export function savedLocale(): string {
+  try {
+    return readFileSync(dataPath('locale'), 'utf8').trim()
+  } catch {
+    return Intl.DateTimeFormat().resolvedOptions().locale // el panel no se ha abierto: el del sistema
+  }
+}
+export function saveLocale(locale: string): void {
+  writeWhole(dataPath('locale'), `${locale}\n`)
 }

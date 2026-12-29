@@ -8,9 +8,9 @@ import * as main from './worker'
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 let folder = ''
-const savedWithOwner = () => JSON.parse(readFileSync(join(folder, 'state.json'), 'utf8'))
+const savedWithOwner = () => JSON.parse(readFileSync(join(folder, 'recap.json'), 'utf8'))
 const saved = () => {
-  const { owner: _owner, ...state } = savedWithOwner()
+  const { owner: _owner, home: _home, ...state } = savedWithOwner()
   return state
 }
 const mountWith = (settings: Record<string, string | boolean>) =>
@@ -18,27 +18,30 @@ const mountWith = (settings: Record<string, string | boolean>) =>
 
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), 'recap-chat-'))
-  process.env.RECAP_CHAT_STATE = join(folder, 'state.json')
+  process.env.LOOSE_ENDS_DIR = folder
+  process.env.ORCA_PLUGIN_CLAUDE_SKILLS = join(folder, 'skills')
+  writeFileSync(join(folder, 'locale'), 'es')
 })
 afterEach(() => {
-  delete process.env.RECAP_CHAT_STATE
+  delete process.env.LOOSE_ENDS_DIR
+  delete process.env.ORCA_PLUGIN_CLAUDE_SKILLS
   rmSync(folder, { recursive: true })
 })
 
 test('al iniciar publica el estado guardado', async () => {
-  const worker = await mountWith({ enabled: true, level: 'detallado' })
-  assert.deepEqual(saved(), { enabled: true, level: 'detallado' })
-  assert.deepEqual(readdirSync(folder), ['state.json'])
+  const worker = await mountWith({ enabled: true, level: 'detailed' })
+  assert.deepEqual(saved(), { enabled: true, level: 'detailed' })
+  assert.deepEqual(readdirSync(folder).filter((name) => name !== 'skills'), ['locale', 'recap.json'])
   assert.deepEqual(worker.refusals, [])
   await worker.deactivate()
 })
 
 test('el interruptor apaga y enciende sin perder el nivel', async () => {
-  const worker = await mountWith({ enabled: true, level: 'breve' })
+  const worker = await mountWith({ enabled: true, level: 'short' })
   assert.equal(await worker.command('toggle'), 'Recap apagado (nivel breve al encenderlo)')
-  assert.deepEqual(saved(), { enabled: false, level: 'breve' })
-  assert.equal(await worker.command('toggle'), 'Recap encendido, nivel breve')
-  assert.deepEqual(saved(), { enabled: true, level: 'breve' })
+  assert.deepEqual(saved(), { enabled: false, level: 'short' })
+  assert.equal(await worker.command('toggle'), 'Recap encendido, nivel breve. Rige en los chats que abras desde ahora.')
+  assert.deepEqual(saved(), { enabled: true, level: 'short' })
   await worker.deactivate()
 })
 
@@ -53,7 +56,7 @@ test('cambiar nivel recorre los tres y vuelve al primero', async () => {
 test('cambiar nivel no enciende un recap apagado', async () => {
   const worker = await mountWith({ enabled: false, level: 'normal' })
   await worker.command('cycle-level')
-  assert.deepEqual(saved(), { enabled: false, level: 'detallado' })
+  assert.deepEqual(saved(), { enabled: false, level: 'detailed' })
   await worker.deactivate()
 })
 
@@ -65,9 +68,9 @@ test('desactivar el plugin apaga el recap', async () => {
 
 test('al actualizar, la copia vieja no apaga lo que ya escribió la nueva', async () => {
   const old = await mountWith({ enabled: true, level: 'normal' })
-  writeFileSync(join(folder, 'state.json'), JSON.stringify({ enabled: true, level: 'breve', owner: 'copia-nueva' }))
+  writeFileSync(join(folder, 'recap.json'), JSON.stringify({ enabled: true, level: 'short', owner: 'copia-nueva' }))
   await old.deactivate()
-  assert.deepEqual(savedWithOwner(), { enabled: true, level: 'breve', owner: 'copia-nueva' })
+  assert.deepEqual(savedWithOwner(), { enabled: true, level: 'short', owner: 'copia-nueva' })
 })
 
 test('dos clics seguidos se anulan', async () => {
@@ -88,20 +91,20 @@ test('un clic en curso no reenciende el recap al desactivar el plugin', async ()
 test('si el archivo no se puede escribir, el ajuste no cambia', async () => {
   const host = mockHost({ settings: { enabled: true, level: 'normal' } })
   const worker = await mountWorker(main, { host })
-  rmSync(join(folder, 'state.json'))
-  mkdirSync(join(folder, 'state.json', 'ocupado'), { recursive: true })
+  rmSync(join(folder, 'recap.json'))
+  mkdirSync(join(folder, 'recap.json', 'ocupado'), { recursive: true })
   await assert.rejects(worker.command('toggle'))
   assert.equal(host.data().settings.enabled, true)
-  assert.deepEqual(readdirSync(folder), ['state.json'])
+  assert.deepEqual(readdirSync(folder).filter((name) => name !== 'skills'), ['locale', 'recap.json'])
 })
 
 test('la palabra de la barra cambia con el nivel', () => {
-  assert.equal(label({ enabled: true, level: 'breve' }), 'Rec.p')
+  assert.equal(label({ enabled: true, level: 'short' }), 'Rec.p')
   assert.equal(label({ enabled: true, level: 'normal' }), 'Recap')
-  assert.equal(label({ enabled: true, level: 'detallado' }), 'Recaap')
-  assert.equal(label({ enabled: false, level: 'detallado' }), 'Recap')
-  assert.deepEqual(look({ enabled: false, level: 'detallado' }), { icon: 'pause', tone: 'warning' })
-  assert.deepEqual(look({ enabled: true, level: 'breve' }), { icon: 'file-text', tone: 'neutral' })
+  assert.equal(label({ enabled: true, level: 'detailed' }), 'Recaap')
+  assert.equal(label({ enabled: false, level: 'detailed' }), 'Recap')
+  assert.deepEqual(look({ enabled: false, level: 'detailed' }), { icon: 'pause', tone: 'warning' })
+  assert.deepEqual(look({ enabled: true, level: 'short' }), { icon: 'file-text', tone: 'neutral' })
 })
 
 test('un clic en el botón cambia el nivel tras el plazo del doble clic', async () => {
@@ -109,7 +112,7 @@ test('un clic en el botón cambia el nivel tras el plazo del doble clic', async 
   await worker.command('press')
   assert.deepEqual(saved(), { enabled: true, level: 'normal' })
   await wait(main.DOUBLE_CLICK_MS + 150)
-  assert.deepEqual(saved(), { enabled: true, level: 'detallado' })
+  assert.deepEqual(saved(), { enabled: true, level: 'detailed' })
   await worker.deactivate()
 })
 

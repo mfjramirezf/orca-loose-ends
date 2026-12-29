@@ -11,7 +11,12 @@ const { parseHTML } = await import(
 
 type Handlers = Record<string, (input: never) => unknown>
 
-export async function mountPanel(start: (bridge: never) => () => void, handlers: Handlers, body = '') {
+export async function mountPanel(
+  start: (bridge: never, locale: string) => () => void,
+  handlers: Handlers,
+  body = '',
+  locale = 'es'
+) {
   const window = parseHTML(`<!doctype html><html><body>${body}</body></html>`)
   Object.assign(globalThis, { document: window.document })
   // linkedom no lleva la cuenta del foco.
@@ -28,7 +33,7 @@ export async function mountPanel(start: (bridge: never) => () => void, handlers:
       listeners.set(name, listener)
       return { dispose: () => listeners.delete(name) }
     }
-  } as never)
+  } as never, locale)
   await settle()
   const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)]
   return {

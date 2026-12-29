@@ -1,4 +1,4 @@
-/* Base visual compartida con el otro panel (hilo-chat y recap-chat): las medidas y los tonos de la
+/* Base visual compartida con el otro panel (orca-hilo y orca-loose-ends): las medidas y los tonos de la
    barra lateral de Orca. Los colores salen del tema; lo que Orca no entrega se anota aquí. */
 @font-face {
   font-family: 'Geist'; /* la de Orca; un panel no la hereda */

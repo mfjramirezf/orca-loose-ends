@@ -1,67 +1,54 @@
-# Recap del chat
+# Loose Ends
 
-Claude cierra sus respuestas en el chat de Orca con un recap de la sesión, como el que la
-terminal muestra sola. Viene apagado: se enciende cuando hace falta. También avisa de los espacios
-de trabajo que quedaron sin cerrar. No hace llamadas adicionales a ningún modelo.
+A plugin for [Orca](https://github.com/stablyai/orca) that spots the workspaces you left hanging, before you forget
+why you opened them.
 
-- **Botón de la barra inferior de Orca**: un clic cambia el nivel; doble clic enciende o apaga.
-  Dice `Rec.p` (breve), `Recap` (normal), `Recaap` (detallado) o `Recap` con el ícono de pausa en amarillo si está apagado;
-  al pasar el mouse dice el nivel.
-- También desde los ajustes del plugin o la paleta ("Recap: cambiar nivel", "Recap: encender o apagar").
-- **Temas sin cerrar**: un espacio abierto que lleva un día completo sin actividad aparece en la
-  barra inferior ("N sin cerrar", amarillo) y en el panel "Sin cerrar" de la barra lateral derecha; desde los cinco días, en rojo. Un
-  clic en la barra abre el más antiguo; un clic en el panel, el elegido. La X del panel, que aparece al pasar el mouse sobre la fila, deja de avisar por ese espacio hasta que
-  tenga actividad nueva (se guarda en `~/.claude/recap-chat-descartados.json`). No cuentan los
-  bots de Orca ni las carpetas principales de los repositorios, que son el proyecto mismo. Se revisa cada 10 minutos.
-- Los cambios del recap rigen desde el siguiente mensaje. Solo aplica a chats de Claude en este equipo.
+[Español](README.es.md)
 
-## Cómo funciona
+> **Beta.** It works and is used daily, but it is young. [Report anything odd](https://github.com/mfjramirezf/orca-loose-ends/issues).
 
-Orca no permite que un plugin escriba en el chat, así que son dos piezas:
+![The Loose ends panel](media/cover.png)
 
-1. Este plugin guarda la elección en `~/.claude/recap-chat.json`.
-2. El hook `~/.claude/hooks/recap-chat.mjs` (evento `UserPromptSubmit`, respaldado aparte) lee ese archivo y le pide el recap a Claude. En la terminal no hace nada.
+- **In the status bar**, how many workspaces have gone a full day without activity: yellow, and red from the fifth day.
+  One click opens the oldest.
+- **In the panel**, all of them, oldest first. One click opens one; the X stops reminding you until it has activity again.
+- It leaves out Orca's bots and the main folder of each repository, which is the project itself.
+- **Optional recap**: Claude ends its replies in the chat with where the work stands and what comes next, at three
+  levels of detail. Off until you turn it on.
+- **11 languages**, the same as Orca.
 
-Los textos de cada nivel están en el hook; los nombres de los niveles deben coincidir en ambos.
+## Install
 
-## Accesos
+In Orca, open Settings → Plugins, find **Loose Ends** and install it. Or run
+`orca plugin install mfjramirezf/orca-loose-ends`.
 
-- `settings:own`: guardar el interruptor y el nivel.
-- `workspace:read`: saber cuándo tuvo actividad cada espacio.
-- `workspace:write`: abrir un espacio. Orca lo entrega junto con renombrar, ocultar y abrir
-  archivos; el plugin solo usa abrir.
+The reminders work right away. For the recap, double-click **Recap** in the status bar and open a new chat; one click
+changes the level (`Rec.p` short, `Recap` normal, `Recaap` detailed). The recap needs [Node.js](https://nodejs.org) 18 or
+later and works with Claude chats on this computer (not over SSH or in WSL).
 
-## Diseño del panel
+## What it does on your computer
 
-Es una página propia (`src/panel/`) y no componentes de Orca: estos no bajan de 12 px ni llegan a los
-bordes. Copia las medidas de la barra lateral de Orca (títulos de 12, texto secundario de 11, tiempos
-de 10) y toma los colores del tema. Si Orca cambia su estilo, se ajusta a mano en `base.css`.
-`base.css`, `dom.ts` y `mount.ts` son iguales en `hilo-chat` y `recap-chat`: un cambio va en ambos.
+- **Reminders**: every 10 minutes it asks Orca when each local workspace last had activity. No model is called.
+- **Recap**: Orca plugins cannot talk to Claude, so turning it on adds a small Claude Code plugin in
+  `~/.claude/skills/orca-loose-ends`. Your Claude settings are not touched. The recap adds a few lines to Claude's
+  replies, and those use tokens.
+- **Data**: your choices live in `~/.loose-ends`. Nothing is sent anywhere.
+- **Access**: `workspace:read` to know the last activity, `settings:own` to keep your choices and `workspace:write` to
+  open a workspace. Orca grants that last one together with renaming and hiding; the plugin only opens.
 
-## Créditos
+## Remove
 
-- Íconos de [Lucide](https://lucide.dev) (licencia ISC).
-- Tipografía [Geist](https://github.com/vercel/geist-font) (SIL OFL 1.1, en `src/panel/fonts/OFL.txt`).
+Uninstall it from Orca. If you had turned the recap on, its Claude Code plugin notices on your next message and
+deletes itself.
 
-## Desarrollo
+## Development
 
-`orca plugin test .` y `orca plugin validate .`. Tras un cambio, commitear y volver a instalar
-desde una copia limpia, nunca desde esta carpeta:
+TypeScript with no build step. `npm install`, `orca plugin types .`, then `npm run typecheck`, `orca plugin test .`
+and `orca plugin validate .`. `src/claude.ts` and, in `src/panel`, `base.css`, `dom.ts`, `locale.ts` and `mount.ts` are
+shared with [Hilo](https://github.com/mfjramirezf/orca-hilo): a change goes in both.
 
-```sh
-rm -rf .orca/instalable && mkdir -p .orca/instalable
-git archive HEAD | tar -x -C .orca/instalable
-orca plugin install .orca/instalable
-```
+Texts are in `src/messages.ts`. Corrections from native speakers are very welcome.
 
-Orca revisa todos los archivos instalados antes de abrir el panel. Con `node_modules` adentro (1364
-archivos que solo usan las pruebas) esa revisión tardaba de 3 a 13 segundos, con el panel en negro;
-sin ella, unos 0,05.
+## Credits
 
-## Desinstalar
-
-1. `orca plugin uninstall local.recap-chat`
-2. Quitar la entrada `recap-chat.mjs` de `UserPromptSubmit` en `~/.claude/settings.json`.
-3. Borrar `~/.claude/hooks/recap-chat.mjs`, `~/.claude/recap-chat.json`,
-   `~/.claude/recap-chat-descartados.json` y la excepción del recap
-   en `~/.claude/AGENTS.md`.
+[MIT](LICENSE). Icons from [Lucide](https://lucide.dev) (ISC). [Geist](https://github.com/vercel/geist-font) typeface (OFL 1.1).

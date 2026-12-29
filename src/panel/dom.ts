@@ -1,4 +1,4 @@
-// Piezas para dibujar el panel sin dependencias. Compartido con el otro panel (hilo-chat y recap-chat).
+// Piezas para dibujar el panel sin dependencias. Compartido con el otro plugin (orca-hilo y orca-loose-ends).
 
 /** Íconos de Lucide (ISC), los mismos que usa Orca. */
 const ICONS = {
@@ -53,11 +53,18 @@ export function ago(at: number, now = Date.now()): string {
   return `${Math.floor(seconds / 86_400)}d`
 }
 
+/** El idioma de las fechas; lo fija `start` al abrir el panel. */
+let language = 'en'
+export function speak(locale: string): void {
+  language = locale
+  document.documentElement.setAttribute('lang', locale)
+}
+
 export function timeSince(at: number): HTMLElement {
   const node = el('time', '', ago(at))
   node.dataset.at = String(at)
   node.setAttribute('datetime', new Date(at).toISOString())
-  node.title = new Date(at).toLocaleString('es', { dateStyle: 'long', timeStyle: 'short' })
+  node.title = new Date(at).toLocaleString(language, { dateStyle: 'long', timeStyle: 'short' })
   return node
 }
 
