@@ -11,17 +11,20 @@ export type Stale = {
   tone: 'warning' | 'danger'
 }
 
+/** `partial`: Orca recortó la lista, así que puede haber más. */
+export type StaleList = { spaces: Stale[]; partial: boolean }
+
 declare module 'orca' {
   interface PluginRequests {
     /** Los espacios sin actividad, del más olvidado al más reciente. `locale`: el idioma de Orca, que la barra también usa. */
-    'stale.list': { input: { locale: string }; output: { spaces: Stale[] } }
+    'stale.list': { input: { locale: string }; output: StaleList }
     /** Deja de avisar por un espacio hasta que tenga actividad nueva. */
-    'stale.dismiss': { input: { id: string }; output: { spaces: Stale[] } }
+    'stale.dismiss': { input: { id: string }; output: StaleList }
     /** Muestra un espacio de trabajo en Orca. */
     'space.open': { input: { id: string }; output: { opened: boolean } }
   }
   interface PluginPanelEvents {
     /** Cambió la lista de espacios sin actividad. */
-    'stale.changed': { spaces: Stale[] }
+    'stale.changed': StaleList
   }
 }

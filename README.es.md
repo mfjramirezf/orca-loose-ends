@@ -5,7 +5,7 @@ olvides para qué los abriste.
 
 [English](README.md)
 
-> **Beta.** Funciona y se usa a diario, pero es nuevo. [Cuéntanos si ves algo raro](https://github.com/mfjramirezf/orca-loose-ends/issues).
+> **Beta.** Funciona y se usa a diario, pero es nuevo. [Reporta un problema](https://github.com/mfjramirezf/orca-loose-ends/issues/new?template=problem.yml).
 
 ![El panel de temas sin cerrar](media/cover.png)
 

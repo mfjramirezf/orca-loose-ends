@@ -2,6 +2,7 @@
 import { choose } from './panel/locale.ts'
 
 const en = {
+  partial: 'Orca returned only part of the list; there may be more.',
   loading: 'Loading the loose ends',
   inactive: 'No activity',
   dismiss: 'Stop reminding me until it has activity again',
@@ -20,6 +21,7 @@ const en = {
 type Messages = typeof en
 
 const es: Messages = {
+  partial: 'Orca entregó solo una parte de la lista; puede haber más.',
   loading: 'Cargando los temas sin cerrar',
   inactive: 'Sin actividad',
   dismiss: 'Dejar de avisar hasta que vuelva a tener actividad',
@@ -37,6 +39,7 @@ const es: Messages = {
 }
 
 const zh: Messages = {
+  partial: 'Orca 只返回了部分列表，可能还有更多。',
   loading: '正在加载未收尾事项',
   inactive: '无活动',
   dismiss: '在再次有活动之前不再提醒',
@@ -44,7 +47,7 @@ const zh: Messages = {
   readFailed: '无法读取未收尾事项',
   actionFailed: '无法完成操作。{error}',
   emptyTitle: '没有未收尾事项',
-  emptyText: '超过一天没有活动的工作区会显示在这里。',
+  emptyText: '一天或更久没有活动的工作区会显示在这里。',
   one: '1 项未收尾',
   many: '{count} 项未收尾',
   idle: '无活动：',
@@ -54,6 +57,7 @@ const zh: Messages = {
 }
 
 const zhHant: Messages = {
+  partial: 'Orca 只傳回了部分清單，可能還有更多。',
   loading: '正在載入未收尾事項',
   inactive: '無活動',
   dismiss: '在再次有活動之前不再提醒',
@@ -61,7 +65,7 @@ const zhHant: Messages = {
   readFailed: '無法讀取未收尾事項',
   actionFailed: '無法完成操作。{error}',
   emptyTitle: '沒有未收尾事項',
-  emptyText: '超過一天沒有活動的工作區會顯示在這裡。',
+  emptyText: '一天或更久沒有活動的工作區會顯示在這裡。',
   one: '1 項未收尾',
   many: '{count} 項未收尾',
   idle: '無活動：',
@@ -71,6 +75,7 @@ const zhHant: Messages = {
 }
 
 const ja: Messages = {
+  partial: 'Orca から一覧の一部だけが返されました。ほかにもある可能性があります。',
   loading: 'やり残しを読み込み中',
   inactive: '動きなし',
   dismiss: '次に動きがあるまで通知しない',
@@ -88,13 +93,14 @@ const ja: Messages = {
 }
 
 const ko: Messages = {
+  partial: 'Orca가 목록의 일부만 반환했습니다. 더 있을 수 있습니다.',
   loading: '마무리되지 않은 작업을 불러오는 중',
   inactive: '활동 없음',
   dismiss: '다시 활동이 있을 때까지 알리지 않기',
   dismissOne: '{name} 알림 중지',
   readFailed: '마무리되지 않은 작업을 읽을 수 없습니다',
   actionFailed: '작업을 완료할 수 없습니다. {error}',
-  emptyTitle: '모두 마무리되었습니다',
+  emptyTitle: '미마무리 작업 없음',
   emptyText: '하루 이상 활동이 없는 워크스페이스가 여기에 표시됩니다.',
   one: '미마무리 1개',
   many: '미마무리 {count}개',
@@ -105,6 +111,7 @@ const ko: Messages = {
 }
 
 const pt: Messages = {
+  partial: 'O Orca devolveu só uma parte da lista; pode haver mais.',
   loading: 'Carregando as pontas soltas',
   inactive: 'Sem atividade',
   dismiss: 'Parar de avisar até voltar a ter atividade',
@@ -122,6 +129,7 @@ const pt: Messages = {
 }
 
 const fr: Messages = {
+  partial: "Orca n'a renvoyé qu'une partie de la liste ; il peut y en avoir d'autres.",
   loading: 'Chargement des sujets en suspens',
   inactive: 'Sans activité',
   dismiss: "Ne plus me le rappeler jusqu'à une nouvelle activité",
@@ -139,6 +147,7 @@ const fr: Messages = {
 }
 
 const de: Messages = {
+  partial: 'Orca hat nur einen Teil der Liste geliefert; es kann weitere geben.',
   loading: 'Offene Enden werden geladen',
   inactive: 'Keine Aktivität',
   dismiss: 'Nicht mehr erinnern, bis es wieder Aktivität gibt',
@@ -156,13 +165,14 @@ const de: Messages = {
 }
 
 const ru: Messages = {
+  partial: 'Orca вернула только часть списка; возможно, есть ещё.',
   loading: 'Загрузка незавершённого',
   inactive: 'Нет активности',
   dismiss: 'Не напоминать, пока снова не появится активность',
   dismissOne: 'Не напоминать о {name}',
   readFailed: 'Не удалось прочитать незавершённое',
   actionFailed: 'Не удалось выполнить действие. {error}',
-  emptyTitle: 'Всё завершено',
+  emptyTitle: 'Незавершённого нет',
   emptyText: 'Здесь появляются рабочие пространства без активности день и дольше.',
   one: 'Не завершено: 1',
   many: 'Не завершено: {count}',
@@ -173,6 +183,7 @@ const ru: Messages = {
 }
 
 const tr: Messages = {
+  partial: 'Orca listenin yalnızca bir kısmını döndürdü; daha fazlası olabilir.',
   loading: 'Yarım kalanlar yükleniyor',
   inactive: 'Etkinlik yok',
   dismiss: 'Yeniden etkinlik olana kadar hatırlatmayı durdur',
