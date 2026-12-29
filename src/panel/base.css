@@ -106,6 +106,56 @@ time {
   border-radius: 50%;
 }
 
+/* La silueta del panel mientras carga. Está escrita en index.html para verse antes de que corra nada. */
+.skeleton {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  animation: breathe 1.6s ease-in-out infinite alternate;
+}
+
+.skeleton li .dot {
+  background: var(--line);
+}
+
+/* Con su margen ocupa los 16 px de una línea de texto: nada salta al llegar el contenido. */
+.bar {
+  display: block;
+  width: 85%;
+  height: 8px;
+  margin: 4px 0;
+  background: var(--line);
+  border-radius: 4px;
+}
+
+.bar.short {
+  width: 56px;
+}
+
+.bar.half {
+  width: 55%;
+}
+
+.bar.icon {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+@keyframes breathe {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+
 .notice {
   flex: none;
   padding: 12px var(--edge);

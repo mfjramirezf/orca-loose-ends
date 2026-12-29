@@ -7,6 +7,31 @@
     <link rel="stylesheet" href="panel.css" />
   </head>
   <body>
+    <main class="skeleton" role="status" aria-label="Cargando los temas sin cerrar">
+      <header><span class="bar short"></span></header>
+      <ul class="spaces">
+        <li class="open">
+          <span class="dot"></span>
+          <div><span class="bar"></span><span class="bar short"></span></div>
+        </li>
+        <li class="open">
+          <span class="dot"></span>
+          <div><span class="bar half"></span><span class="bar short"></span></div>
+        </li>
+        <li class="open">
+          <span class="dot"></span>
+          <div><span class="bar"></span><span class="bar short"></span></div>
+        </li>
+        <li class="open">
+          <span class="dot"></span>
+          <div><span class="bar half"></span><span class="bar short"></span></div>
+        </li>
+        <li class="open">
+          <span class="dot"></span>
+          <div><span class="bar"></span><span class="bar short"></span></div>
+        </li>
+      </ul>
+    </main>
     <script type="module">
       import { start } from './panel.ts'
       start(orca.plugin)

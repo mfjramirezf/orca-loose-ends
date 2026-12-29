@@ -62,10 +62,7 @@ export function start(bridge: Bridge): () => void {
       redraw(empty('warning', 'No se pudieron leer los temas sin cerrar', failure))
       return
     }
-    if (spaces === null) {
-      redraw(el('p', 'loading', 'Buscando temas sin cerrar…'))
-      return
-    }
+    if (spaces === null) return // queda la silueta de index.html
     const notice = actionFailure ? el('p', 'notice', `No se pudo completar la acción. ${actionFailure}`) : null
     notice?.setAttribute('role', 'alert')
     if (spaces.length === 0) {
@@ -82,7 +79,6 @@ export function start(bridge: Bridge): () => void {
     )
   }
 
-  draw()
   const subscription = bridge.on('stale.changed', (payload) => show(payload.spaces))
   bridge
     .request('stale.list')

@@ -98,8 +98,3 @@ header {
     visibility: hidden;
   }
 }
-
-.loading {
-  padding: 16px var(--edge);
-  color: var(--muted);
-}
