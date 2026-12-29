@@ -99,3 +99,64 @@ test('la barra cuenta los temas botados, abre el más antiguo y deja de avisar p
     await worker.deactivate()
   }
 })
+
+test('tras un fallo de lectura, la siguiente lista buena se avisa aunque nada haya cambiado', async () => {
+  let broken = false
+  const worker = await mountWorker(main, {
+    host: mockHost({
+      settings: { enabled: false, level: 'normal' },
+      results: {
+        'workspace.list': () => {
+          if (broken) throw new Error('no disponible')
+          return { workspaces: [], truncated: false }
+        }
+      }
+    })
+  })
+  try {
+    await worker.request('stale.list')
+    broken = true
+    await assert.rejects(worker.request('stale.list'))
+    broken = false
+    const before = worker.posts.length
+    await worker.request('stale.list')
+    assert.equal(worker.posts.length, before + 1)
+  } finally {
+    await worker.deactivate()
+  }
+})
+
+test('dos descartes seguidos no reviven el primero aunque Orca responda en desorden', async () => {
+  const at = Date.now() - 2 * DAY
+  const workspaces = ['a', 'b'].map((id) => ({
+    ...space(id, null),
+    path: join(folder, id),
+    status: { state: 'inactive' as const, unread: false, terminalCount: 0, lastActivityAt: at }
+  }))
+  let delay = 0
+  const worker = await mountWorker(main, {
+    host: mockHost({
+      settings: { enabled: false, level: 'normal' },
+      results: {
+        'workspace.list': async () => {
+          const wait = delay
+          delay = 0 // solo la primera lectura es lenta
+          await new Promise((resolve) => setTimeout(resolve, wait))
+          return { workspaces, truncated: false }
+        }
+      }
+    })
+  })
+  try {
+    const answers: string[][] = []
+    const dismiss = async (id: string) => {
+      const { spaces } = await worker.request('stale.dismiss', { id })
+      answers.push(spaces.map((left) => left.id))
+    }
+    delay = 40
+    await Promise.all([dismiss('a'), dismiss('b')])
+    assert.deepEqual(answers, [['b'], []])
+  } finally {
+    await worker.deactivate()
+  }
+})

@@ -14,16 +14,23 @@ export const DOUBLE_CLICK_MS = 450
 /** Cada cuánto se revisan los temas botados; se mide en días, así que basta con pocas veces. */
 export const STALE_POLL_MS = 10 * 60_000
 
-export default async function activate(orca: OrcaWorkerApi): Promise<void> {
-  closed = false
-  instance = randomUUID()
-  // Clics y cambios de ajustes pasan de a uno: dos clics seguidos no leen el mismo valor viejo.
+/** Corre las tareas de a una, en el orden en que llegan. */
+function inOrder() {
   let queue: Promise<unknown> = Promise.resolve()
-  const enqueue = <T>(task: () => Promise<T>): Promise<T> => {
+  return <T>(task: () => Promise<T>): Promise<T> => {
     const result = queue.then(task)
     queue = result.catch(() => undefined) // el error le llega a quien encoló, no al siguiente
     return result
   }
+}
+
+export default async function activate(orca: OrcaWorkerApi): Promise<void> {
+  closed = false
+  instance = randomUUID()
+  // Clics y cambios de ajustes pasan de a uno: dos clics seguidos no leen el mismo valor viejo.
+  const enqueue = inOrder()
+  // Las lecturas de temas también: una respuesta vieja no revive un tema recién descartado.
+  const enqueueStale = inOrder()
 
   const readState = async (): Promise<RecapState> => toState(await orca.settings.get())
 
@@ -100,16 +107,23 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     return spaces
   }
   const refreshStale = async (): Promise<Stale[]> => {
-    const { workspaces } = await orca.host.call('workspace.list', { includeStatus: true })
-    return showStale(staleSpaces(workspaces, Date.now(), readDismissed()))
+    try {
+      const { workspaces } = await orca.host.call('workspace.list', { includeStatus: true })
+      return await showStale(staleSpaces(workspaces, Date.now(), readDismissed()))
+    } catch (error) {
+      postedStale = '' // el panel muestra el error: la próxima lista buena se avisa aunque sea igual
+      throw error
+    }
   }
   const logStaleFailure = (error: unknown) => orca.log(`No se pudieron revisar los temas botados: ${String(error)}`)
-  orca.panels.handle('stale.list', async () => ({ spaces: await refreshStale() }))
-  orca.panels.handle('stale.dismiss', async ({ id }) => {
-    const target = stale.find((space) => space.id === id)
-    if (target) writeDismissed({ ...readDismissed(), [id]: target.idleSince })
-    return { spaces: await refreshStale() }
-  })
+  orca.panels.handle('stale.list', async () => ({ spaces: await enqueueStale(refreshStale) }))
+  orca.panels.handle('stale.dismiss', ({ id }) =>
+    enqueueStale(async () => {
+      const target = stale.find((space) => space.id === id)
+      if (target) writeDismissed({ ...readDismissed(), [id]: target.idleSince })
+      return { spaces: await refreshStale() }
+    })
+  )
   // El botón de la barra lleva al tema más olvidado.
   orca.commands.register('open-oldest', async () => {
     const oldest = stale[0]
@@ -119,12 +133,12 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   })
   if (!closed) {
     clearInterval(staleWatcher) // de una activación anterior sin `deactivate`
-    staleWatcher = setInterval(() => refreshStale().catch(logStaleFailure), STALE_POLL_MS)
+    staleWatcher = setInterval(() => enqueueStale(refreshStale).catch(logStaleFailure), STALE_POLL_MS)
     staleWatcher.unref()
   }
 
   await enqueue(async () => publish(await readState()))
-  await refreshStale().catch(logStaleFailure)
+  await enqueueStale(refreshStale).catch(logStaleFailure)
 }
 
 /** El botón de temas botados: oculto si no hay ninguno; rojo si alguno pasó los cinco días. */
