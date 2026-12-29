@@ -11,8 +11,8 @@ const { parseHTML } = await import(
 
 type Handlers = Record<string, (input: never) => unknown>
 
-export async function mountPanel(start: (bridge: never) => () => void, handlers: Handlers) {
-  const window = parseHTML('<!doctype html><html><body></body></html>')
+export async function mountPanel(start: (bridge: never) => () => void, handlers: Handlers, body = '') {
+  const window = parseHTML(`<!doctype html><html><body>${body}</body></html>`)
   Object.assign(globalThis, { document: window.document })
   // linkedom no lleva la cuenta del foco.
   let focused: unknown = null
